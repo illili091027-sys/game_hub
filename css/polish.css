@@ -1,0 +1,89 @@
+/* ✨ 게임 화면 다듬기 (style.css · theme.css 뒤에 덮어써요)
+   모양과 색은 그대로 두고, 입체감 · 그림자 · 빛 · 눌림 · 튀어나오는 움직임만 더해요.
+   이 파일을 빼면 예전 모습으로 돌아가요. */
+
+/* ---------- 공통: 누를 때 살짝 눌리고, 올리면 살짝 떠요 ---------- */
+.view .btn, .cat-btn, .diff-btn, .sd-num-btn, .sd-tool-btn, .cs-chip, .cs-tab, .cs-picks button, .ar-icon-btn, .ar-hint-btn, .hu-card, .bg-cell {
+  transition: transform .14s cubic-bezier(.2, 1.4, .4, 1), box-shadow .18s, background .18s, filter .18s;
+}
+.view .btn:active:not(:disabled), .cat-btn:active:not(:disabled), .diff-btn:active, .sd-num-btn:active:not(:disabled),
+.cs-chip:active:not(:disabled), .cs-tab:active, .cs-picks button:active:not(:disabled), .ar-icon-btn:active, .ar-hint-btn:active:not(:disabled),
+.tp-key:active, .bg-cell:active { transform: scale(.95); }
+.cat-btn:hover:not(:disabled), .diff-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.08); }
+.diff-btn .diff-lv { box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 4px 10px rgba(0,0,0,.08); }
+
+/* 튀어나오며 나타나기 · 맞았을 때 톡 */
+@keyframes plPop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes plGood { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes plGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,199,68,0); } 50% { box-shadow: 0 0 0 6px rgba(242,199,68,.35); } }
+
+/* ---------- 스도쿠 ---------- */
+.sd-grid { box-shadow: 0 2px 0 rgba(0,0,0,.04), 0 14px 30px rgba(0,0,0,.10); background: rgba(255,255,255,.55); }
+.sd-cell { transition: background .15s; }
+.sd-selected { box-shadow: inset 0 0 0 2px rgba(111,195,223,.9); }
+.sd-cell.sd-correct { animation: plGood .35s ease-out; }
+.sd-cell.sd-wrong { animation: wsShake .3s; }
+.sd-num-btn { background: rgba(255,255,255,.7); box-shadow: inset 0 -3px 0 rgba(0,0,0,.07), 0 3px 8px rgba(0,0,0,.06); margin: 0 3px; }
+.sd-num-btn:hover:not(:disabled) { background: #fff; transform: translateY(-2px); }
+
+/* ---------- 영어 낱말 찾기 ---------- */
+.ws-board { box-shadow: 0 2px 0 rgba(0,0,0,.04), 0 14px 30px rgba(0,0,0,.10); background: rgba(255,255,255,.55); }
+.ws-word { transition: background .2s, transform .2s; }
+.ws-word.found { animation: plGood .4s ease-out; }
+.ws-svg line, .ws-svg .ws-sel-line { filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+
+/* ---------- 화살표 탈출 ---------- */
+.ar-board { box-shadow: 0 2px 0 rgba(0,0,0,.05), 0 16px 34px rgba(0,0,0,.16); }
+.ar-body { filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+.ar-icon-btn { box-shadow: inset 0 -3px 0 rgba(0,0,0,.1), 0 3px 8px rgba(0,0,0,.08); }
+.ar-hint-btn { box-shadow: inset 0 -3px 0 rgba(0,0,0,.15), 0 4px 10px rgba(108,114,232,.35); }
+.ar-progress-fill { background-image: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 60%); }
+
+/* ---------- 도박방 ---------- */
+.cs-game { box-shadow: 0 2px 0 rgba(0,0,0,.04), 0 14px 30px rgba(0,0,0,.08); }
+.cs-ball { box-shadow: inset -8px -10px 18px rgba(0,0,0,.35), inset 8px 8px 16px rgba(255,255,255,.25), 0 14px 22px rgba(0,0,0,.25); position: relative; }
+.cs-ball::after { content: ''; position: absolute; left: 22%; top: 14%; width: 30%; height: 20%; border-radius: 50%; background: rgba(255,255,255,.45); filter: blur(2px); }
+.cs-face { box-shadow: inset 0 -4px 6px rgba(0,0,0,.08), inset 0 3px 4px rgba(255,255,255,.9); }
+.cs-chip { box-shadow: inset 0 -3px 0 rgba(0,0,0,.08), 0 3px 6px rgba(0,0,0,.06); }
+.cs-tab.on, .cs-picks button.on { box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+.cs-slotbox { box-shadow: inset 0 0 0 3px #b98a14, inset 0 3px 0 rgba(255,255,255,.5), 0 14px 24px rgba(185,138,20,.3); }
+.cs-reel { box-shadow: inset 0 10px 14px rgba(0,0,0,.2), inset 0 -10px 14px rgba(0,0,0,.16); }
+.cs-cupbody { filter: drop-shadow(0 8px 6px rgba(0,0,0,.25)); }
+.cs-cupbody::before { content: ''; position: absolute; left: 30%; top: 8%; width: 12%; height: 60%; border-radius: 6px; background: rgba(255,255,255,.28); }
+.cs-yball { box-shadow: inset -3px -4px 6px rgba(0,0,0,.2), 0 4px 6px rgba(0,0,0,.25); }
+.cs-lt, .cs-lb { box-shadow: 0 4px 10px rgba(0,0,0,.06); }
+.cs-lb.hit { animation: plPop .45s ease-out; }
+
+/* ---------- 상식 퀴즈 ---------- */
+#qz-choices .cat-btn { box-shadow: inset 0 -4px 0 rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.05); }
+.cat-btn.qz-correct { animation: plGood .45s ease-out, plGlow 1s ease-in-out 2; }
+.cat-btn.qz-wrong { animation: wsShake .3s; }
+
+/* ---------- 얼른 버려(도블) ---------- */
+.db-card { box-shadow: 0 10px 0 #8d78bf, 0 22px 40px rgba(0,0,0,.35), inset 0 -10px 24px rgba(0,0,0,.06); }
+.db-sym:not(:hover):not(.hit) { filter: drop-shadow(0 3px 3px rgba(0,0,0,.18)); }
+
+/* ---------- 빙고 ---------- */
+.bg-cell { box-shadow: inset 0 -3px 0 rgba(0,0,0,.05); }
+.bg-cell:hover { transform: translateY(-2px); }
+
+/* ---------- 색감과 직감 ---------- */
+.hu-cell { box-shadow: inset 0 -2px 0 rgba(0,0,0,.12), inset 0 2px 0 rgba(255,255,255,.18); }
+.hu-card { box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+.hu-card-swatch { box-shadow: inset 0 -4px 8px rgba(0,0,0,.15), inset 0 3px 6px rgba(255,255,255,.25); }
+
+/* ---------- 태플 ---------- */
+.tp-key { transition: box-shadow .15s, transform .14s; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12), 0 4px 8px rgba(0,0,0,.3); }
+.tp-key:hover { transform: translate(-50%, -50%) scale(1.08); }
+.tp-key:active { transform: translate(-50%, -50%) scale(.94); }
+.tp-center { box-shadow: inset 0 -6px 12px rgba(0,0,0,.1), 0 6px 16px rgba(0,0,0,.35); }
+
+/* ---------- 인어조림 · 타자 ---------- */
+.mm-card { box-shadow: 0 6px 0 rgba(107,74,85,.25), 0 16px 30px rgba(0,0,0,.12); }
+.mm-btn:hover:not(:disabled) { transform: translateY(-2px); }
+.ct-lang, .ct-item { transition: transform .15s, box-shadow .15s; }
+.ct-lang:hover, .ct-item:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .view *, .cat-btn, .diff-btn { animation: none !important; transition: none !important; }
+}
