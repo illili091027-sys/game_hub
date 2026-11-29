@@ -215,9 +215,9 @@ function wrMakeCarBody(sx, sy) {
 
 /* ---------- 🤖 봇 (Scribble Rider처럼 지형을 보고 바퀴를 바꿔 그려요) ---------- */
 var WR_BOT_DEF = [
-  { name: '🤖 번개봇', c: '#42a5f5', wc: '#1565c0', pref: 'circle', react: 10, miss: 0.08, maxW: 0.165 },
-  { name: '🤖 몽글봇', c: '#f48fb1', wc: '#ad1457', pref: 'hex', react: 22, miss: 0.18, maxW: 0.158 },
-  { name: '🤖 씽씽봇', c: '#ffca28', wc: '#ef6c00', pref: 'oval', react: 34, miss: 0.28, maxW: 0.152 }
+  { name: '양배추1', c: '#42a5f5', wc: '#1565c0', pref: 'circle', react: 10, miss: 0.08, maxW: 0.165 },
+  { name: '양배추2', c: '#f48fb1', wc: '#ad1457', pref: 'hex', react: 22, miss: 0.18, maxW: 0.158 },
+  { name: '양배추3', c: '#ffca28', wc: '#ef6c00', pref: 'oval', react: 34, miss: 0.28, maxW: 0.152 }
 ];
 function wrPolyPts(n, R, sx, sy, rot) { var o = []; for (var i = 0; i < n; i++) { var a = (rot || 0) + i / n * Math.PI * 2; o.push({ x: +(Math.cos(a) * R * (sx || 1)).toFixed(2), y: +(Math.sin(a) * R * (sy || 1)).toFixed(2) }); } return o; }
 function wrBotWheel(kind) {

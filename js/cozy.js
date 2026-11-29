@@ -33,7 +33,7 @@ function czRR(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x +
 function czText(c, t, x, y, size, col, stroke) { c.font = 'bold ' + size + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (stroke) { c.lineWidth = 4; c.strokeStyle = stroke; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); }
 /* 보내 준 그림 불러오기 (한 번만) */
 var CZ_IMG = {};
-function czImg(name) { if (!CZ_IMG[name]) { var im = new Image(); im.src = 'img/pets/' + name + '.png'; CZ_IMG[name] = im; } return CZ_IMG[name]; }
+function czImg(name) { if (!CZ_IMG[name]) { var im = new Image(); im.src = 'img/pets/' + (/\.png$/.test(name) ? name : name + '.png'); CZ_IMG[name] = im; } return CZ_IMG[name]; }
 function czOk(im) { return im && im.complete && im.naturalWidth > 0; }
 /* 그림을 발끝(아래 가운데) 기준으로 그려요. h = 화면 높이, flip = 좌우 뒤집기 */
 function czSprite(c, name, x, y, h, flip, sy) {
@@ -56,18 +56,55 @@ function czServer() { return (typeof cloudServerUrl !== 'undefined' && cloudServ
 /* =====================================================================
    ① 🐈 고양이 낮잠 협회
    ===================================================================== */
-var CN_CATS = [      /* 보내 준 고양이 그림 중 8마리 (img/pets/cat행-열.png) */
-  { id: 'c1', x: 150, y: 500, img: 'cat3-4' },
-  { id: 'c2', x: 345, y: 535, img: 'cat1-1' },
-  { id: 'c3', x: 545, y: 505, img: 'cat2-1' },
-  { id: 'c4', x: 745, y: 540, img: 'cat4-3' },
-  { id: 'c5', x: 905, y: 500, img: 'cat5-2' },
-  { id: 'c6', x: 300, y: 345, img: 'cat2-2' },
-  { id: 'c7', x: 500, y: 345, img: 'cat1-3' },
-  { id: 'c8', x: 700, y: 345, img: 'cat3-2' }
+/* 고양이 그림은 한 장(img/pets/cats.png)에 모아 두고 칸 위치로 잘라 써요 (파일 수 줄이기) */
+var CN_ATLAS = {"cat1-1":[2,2,185,130],"cat1-2":[194,2,151,130],"cat1-3":[386,2,183,130],"cat1-4":[578,2,184,130],"cat1-5":[770,2,182,130],"cat2-1":[962,2,185,130],"cat2-2":[1154,2,181,130],"cat2-3":[1346,2,183,130],"cat2-4":[2,136,181,130],"cat2-5":[194,136,155,130],"cat3-1":[386,136,154,130],"cat3-2":[578,136,174,130],"cat3-3":[770,136,188,130],"cat3-4":[962,136,186,130],"cat3-5":[1154,136,180,130],"cat4-1":[1346,136,185,130],"cat4-2":[2,270,182,130],"cat4-3":[194,270,185,130],"cat4-4":[386,270,154,130],"cat4-5":[578,270,184,130],"cat5-1":[770,270,183,130],"cat5-2":[962,270,181,130],"cat5-3":[1154,270,185,130],"cat5-4":[1346,270,178,130],"cat5-5":[2,404,188,130],"cat6-1":[194,404,183,130],"cat6-2":[386,404,185,130],"cat6-3":[578,404,183,130],"cat6-4":[770,404,183,130]};
+var CN_SNACK_ATLAS = {"snack1-1":[2,2,90,90],"snack1-3":[127,2,100,90],"snack2-2":[252,2,87,90],"snack2-3":[377,2,121,90],"snack3-2":[502,2,94,90],"snack3-3":[627,2,96,90],"snack5-3":[752,2,78,90],"snack6-2":[877,2,107,90],"snack6-5":[2,96,114,90],"snack7-1":[127,96,92,90]};
+/* 🍮 고양이 간식 (분필로 사요) */
+var CN_SNACKS = [
+  { k: 'snack1-1', n: '푸딩', p: 10 }, { k: 'snack3-3', n: '쿠키', p: 10 }, { k: 'snack3-2', n: '마카롱', p: 15 }, { k: 'snack7-1', n: '경단', p: 15 },
+  { k: 'snack2-3', n: '롤케이크', p: 20 }, { k: 'snack6-2', n: '붕어빵', p: 20 }, { k: 'snack6-5', n: '도라야키', p: 25 }, { k: 'snack5-3', n: '소프트콘', p: 30 },
+  { k: 'snack2-2', n: '팬케이크', p: 40 }, { k: 'snack1-3', n: '딸기케이크', p: 60 }
+];
+var CN_SNACK_SHEET_W = 0;
+(function () { var mx = 0; Object.keys(CN_SNACK_ATLAS).forEach(function (k) { var m = CN_SNACK_ATLAS[k]; mx = Math.max(mx, m[0] + m[2] + 2); }); CN_SNACK_SHEET_W = mx; })();
+var CN_CATS = [      /* 20마리가 소파 · 러그 · 바닥에서 자요 */
+  { id: 'c1', x: 110, y: 452, img: 'cat3-4' },
+  { id: 'c2', x: 285, y: 466, img: 'cat1-1' },
+  { id: 'c3', x: 460, y: 452, img: 'cat2-1' },
+  { id: 'c4', x: 635, y: 466, img: 'cat4-3' },
+  { id: 'c5', x: 810, y: 452, img: 'cat5-2' },
+  { id: 'c6', x: 300, y: 318, img: 'cat2-2' },
+  { id: 'c7', x: 430, y: 318, img: 'cat1-3' },
+  { id: 'c8', x: 560, y: 318, img: 'cat3-2' },
+  { id: 'c9', x: 690, y: 318, img: 'cat1-2' },
+  { id: 'c10', x: 195, y: 548, img: 'cat1-4' },
+  { id: 'c11', x: 370, y: 560, img: 'cat1-5' },
+  { id: 'c12', x: 545, y: 548, img: 'cat2-3' },
+  { id: 'c13', x: 720, y: 560, img: 'cat2-4' },
+  { id: 'c14', x: 895, y: 548, img: 'cat3-1' },
+  { id: 'c15', x: 960, y: 440, img: 'cat3-3' },
+  { id: 'c16', x: 45, y: 560, img: 'cat4-1' },
+  { id: 'c17', x: 40, y: 420, img: 'cat4-5' },
+  { id: 'c18', x: 905, y: 330, img: 'cat5-1' },
+  { id: 'c19', x: 95, y: 330, img: 'cat5-3' },
+  { id: 'c20', x: 990, y: 575, img: 'cat6-2' }
 ];
 var CN_BLANKETS = [{ k: '', n: '없음' }, { k: 'pink', c: '#f8bbd0', c2: '#f48fb1', p: 'dot' }, { k: 'blue', c: '#bbdefb', c2: '#64b5f6', p: 'stripe' }, { k: 'mint', c: '#c8e6c9', c2: '#81c784', p: 'check' }, { k: 'lemon', c: '#fff9c4', c2: '#fbc02d', p: 'dot' }, { k: 'lilac', c: '#e1bee7', c2: '#ba68c8', p: 'stripe' }];
 var CN_PILLOWS = [{ k: '', n: '없음' }, { k: 'white', c: '#ffffff' }, { k: 'peach', c: '#ffccbc' }, { k: 'sky', c: '#b3e5fc' }, { k: 'sun', c: '#ffe082' }];
+/* 아틀라스에서 한 칸을 발끝 기준으로 그려요 */
+function cnSpr(c, file, meta, x, y, H, sy) {
+  var im = czImg(file); if (!czOk(im) || !meta) return H;
+  var W = H * meta[2] / meta[3];
+  c.save(); c.translate(x, y); c.scale(1, sy || 1); c.drawImage(im, meta[0], meta[1], meta[2], meta[3], -W / 2, -H, W, H); c.restore();
+  return W;
+}
+var CN_H = 74;   /* 고양이 크기 (작게) */
+function cnW(cat) { var m = CN_ATLAS[cat.img]; return m ? CN_H * m[2] / m[3] : CN_H * 1.2; }
+function cnHit(p) {
+  var hit = null;
+  CN_CATS.forEach(function (c) { var w = cnW(c); if (Math.abs(p.x - c.x) < w / 2 + 6 && p.y > c.y - CN_H - 8 && p.y < c.y + 22) hit = c; });
+  return hit;
+}
 function cnUrl() { return czServer() + '/api/state?room=_catnap_&game=cats'; }
 function cnFetch() {
   if (!czServer()) return Promise.resolve(null);
@@ -75,29 +112,79 @@ function cnFetch() {
 }
 function startCatNap() {
   czSetup('cn-root', 'catnap', 1000, 600,
-    '<div class="cz-hud"><span id="cn-info">🐈 고양이 낮잠 협회 · 고양이를 눌러 보세요</span></div>' +
+    '<div class="cz-hud"><span id="cn-info">🐈 고양이 낮잠 협회</span></div>' +
+    '<div class="cn-tip">👆 누르면 쓰담쓰담 · 🖱️ 오른쪽 클릭(폰은 꾹)은 이름 · 이불 · 베개 · 🍮 간식 고르고 고양이 누르면 냠냠</div>' +
+    '<div class="cn-snacks" id="cn-snacks"></div>' +
     '<div class="cz-panel" id="cn-panel" style="display:none"></div>');
-  CZ.data = czLS('catnap', {}); CZ.sel = null; CZ.hearts = []; CZ.zz = [];
+  CZ.data = czLS('catnap', {}); CZ.sel = null; CZ.hearts = []; CZ.zz = []; CZ.snack = null; CZ.flies = []; CZ.yum = [];
+  cnSnackBar();
+  var press = null;
+  CZ.cv.addEventListener('contextmenu', function (e) { e.preventDefault(); var hit = cnHit(czPt(e)); if (hit) cnOpen(hit.id); else cnClose(); });
   CZ.cv.addEventListener('pointerdown', function (e) {
-    var p = czPt(e), hit = null;
-    CN_CATS.forEach(function (c) { if (Math.abs(p.x - c.x) < 70 && p.y > c.y - 110 && p.y < c.y + 30) hit = c; });
-    if (hit) cnOpen(hit.id); else cnClose();
+    if (e.button === 2) return;
+    var hit = cnHit(czPt(e));
+    if (!hit) { cnClose(); return; }
+    press = { id: hit.id, long: false };
+    press.timer = setTimeout(function () { if (press) { press.long = true; cnOpen(press.id); } }, 550);   /* 폰: 꾹 누르면 편집 */
   });
+  CZ.cv.addEventListener('pointerup', function () {
+    if (!press) return; clearTimeout(press.timer);
+    if (!press.long) { if (CZ.snack != null) cnFeed(press.id); else cnPatCat(press.id); }
+    press = null;
+  });
+  CZ.cv.addEventListener('pointerleave', function () { if (press) { clearTimeout(press.timer); press = null; } });
   cnSync();
   CZ.timers.push(setInterval(cnSync, 8000));
   czLoop(function (dt) {
     CZ.hearts.forEach(function (h) { h.y -= 40 * dt; h.a -= dt * 0.7; }); CZ.hearts = CZ.hearts.filter(function (h) { return h.a > 0; });
-    CN_CATS.forEach(function (c, i) { if (Math.random() < dt * 0.35) CZ.zz.push({ x: c.x + 10, y: c.y - 110, a: 1, ph: Math.random() * 6, s: 14 + Math.random() * 6 }); });
-    CZ.zz.forEach(function (z) { z.y -= 18 * dt; z.x += Math.sin(CZ.t * 2 + z.ph) * 0.4 - 6 * dt; z.a -= dt * 0.4; }); CZ.zz = CZ.zz.filter(function (z) { return z.a > 0; });
+    CN_CATS.forEach(function (c) { if (Math.random() < dt * 0.12) CZ.zz.push({ x: c.x + 14, y: c.y - CN_H - 4, a: 1, ph: Math.random() * 6, s: 12 + Math.random() * 5 }); });
+    CZ.zz.forEach(function (z) { z.y -= 16 * dt; z.x += Math.sin(CZ.t * 2 + z.ph) * 0.4 - 5 * dt; z.a -= dt * 0.45; }); CZ.zz = CZ.zz.filter(function (z) { return z.a > 0; });
+    CZ.flies.forEach(function (f) { f.k += dt / 0.6; if (f.k >= 1 && !f.done) { f.done = true; f.land(); } }); CZ.flies = CZ.flies.filter(function (f) { return !f.done; });
+    CZ.yum.forEach(function (y) { y.a -= dt * 0.6; }); CZ.yum = CZ.yum.filter(function (y) { return y.a > 0; });
   }, cnDraw);
 }
+/* 🍮 간식 줄: 고르면 다음에 누른 고양이에게 줘요 */
+function cnSnackBar() {
+  var el = document.getElementById('cn-snacks'); if (!el) return;
+  var k = 0.42;
+  el.innerHTML = '<b>🍮</b>' + CN_SNACKS.map(function (sn, i) {
+    var m = CN_SNACK_ATLAS[sn.k];
+    return '<button class="cn-snack' + (CZ.snack === i ? ' on' : '') + '" onclick="cnPickSnack(' + i + ')" title="' + sn.n + ' · 분필 ' + sn.p + '"><i style="background-image:url(img/pets/snacks.png);background-position:-' + (m[0] * k) + 'px -' + (m[1] * k) + 'px;background-size:' + (CN_SNACK_SHEET_W * k) + 'px auto;width:' + (m[2] * k) + 'px;height:' + (m[3] * k) + 'px"></i><span>' + sn.p + '</span></button>';
+  }).join('');
+}
+function cnPickSnack(i, keep) {
+  if (!keep) CZ.snack = CZ.snack === i ? null : i;
+  cnSnackBar();
+  if (CZ.snack != null) { var sn = CN_SNACKS[CZ.snack]; document.getElementById('cn-info').textContent = '🍮 ' + sn.n + ' (분필 ' + sn.p + ') · 줄 고양이를 눌러요 · 다시 누르면 취소'; }
+  else if (!keep) cnSync();
+}
+function cnFeed(id) {
+  var sn = CN_SNACKS[CZ.snack], cat = CN_CATS.filter(function (c) { return c.id === id; })[0]; if (!sn || !cat) return;
+  var have = typeof walletCoins === 'function' ? walletCoins() : 0;
+  if (have < sn.p) { if (typeof coinToast === 'function') coinToast('분필이 모자라요 (' + sn.n + ' ' + sn.p + '개)'); return; }
+  walletAdd(-sn.p, '', 'cat_snack'); if (typeof walletRender === 'function') walletRender();
+  if (typeof coinToast === 'function') coinToast('🍮 ' + sn.n + ' 냠냠! -' + sn.p + ' 🖍️');
+  CZ.flies.push({ sn: sn, x0: 500, y0: 600, x1: cat.x, y1: cat.y - CN_H * 0.5, k: 0, land: function () {
+    for (var i = 0; i < 5; i++) CZ.hearts.push({ x: cat.x + (Math.random() - 0.5) * 50, y: cat.y - CN_H, a: 1, s: 15 + Math.random() * 8 });
+    CZ.yum.push({ x: cat.x, y: cat.y - CN_H - 18, a: 1.6, sn: sn });
+  } });
+  cnUpdate(id, function (d) { d.fed = (d.fed || 0) + 1; d.snack = sn.n; });
+}
+function cnPatCat(id) {
+  var c = CN_CATS.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+  for (var i = 0; i < 3; i++) CZ.hearts.push({ x: c.x + (Math.random() - 0.5) * 40, y: c.y - CN_H, a: 1, s: 14 + Math.random() * 8 });
+  CZ.patN = (CZ.patN || 0) + 1; if (CZ.patN % 5 === 0) czChalk('cat-pat', 1, '골골골… 쓰다듬기', 4);
+  cnUpdate(id, function (d) { d.pats = (d.pats || 0) + 1; });
+}
+
 function cnSync() {
   cnFetch().then(function (srv) {
     if (!CZ || CZ.game !== 'catnap') return;
     if (srv) { CZ.data = srv; CZ.online = true; czLSset('catnap', srv); } else CZ.online = false;
-    var pats = 0, named = 0; CN_CATS.forEach(function (c) { var d = CZ.data[c.id] || {}; pats += d.pats || 0; if (d.name) named++; });
-    document.getElementById('cn-info').textContent = '🐈 고양이 낮잠 협회 · 이름 있는 고양이 ' + named + '/' + CN_CATS.length + ' · 쓰다듬은 횟수 ' + pats + (CZ.online ? ' · 모두 같이 돌봐요' : ' · 📴 이 기기에만 저장');
+    var pats = 0, named = 0, fed = 0; CN_CATS.forEach(function (c) { var d = CZ.data[c.id] || {}; pats += d.pats || 0; fed += d.fed || 0; if (d.name) named++; });
+    document.getElementById('cn-info').textContent = '🐈 고양이 낮잠 협회 · 이름 있는 고양이 ' + named + '/' + CN_CATS.length + ' · 쓰담 ' + pats + ' · 간식 ' + fed + (CZ.online ? ' · 모두 같이 돌봐요' : ' · 📴 이 기기에만 저장');
     if (CZ.sel) cnPanel();
+    if (CZ.snack != null) cnPickSnack(CZ.snack, true);
   });
 }
 /* 고양이 하나 바꾸기: 최신 상태를 받아서 고친 뒤 저장 (같이 고쳐도 덮어쓰지 않게) */
@@ -125,7 +212,7 @@ function cnPanel() {
     '<div class="cz-lab">🛏 이불 덮어 주기</div><div class="cz-opts">' + CN_BLANKETS.map(function (b) { return '<button class="cz-opt' + ((d.blanket || '') === b.k ? ' on' : '') + '" onclick="cnSet(\'blanket\',\'' + b.k + '\')">' + (b.k ? '<i style="background:' + b.c + ';border-color:' + b.c2 + '"></i>' : '없음') + '</button>'; }).join('') + '</div>' +
     '<div class="cz-lab">🛋 베개 놓아 주기</div><div class="cz-opts">' + CN_PILLOWS.map(function (b) { return '<button class="cz-opt' + ((d.pillow || '') === b.k ? ' on' : '') + '" onclick="cnSet(\'pillow\',\'' + b.k + '\')">' + (b.k ? '<i style="background:' + b.c + '"></i>' : '없음') + '</button>'; }).join('') + '</div>' +
     (typeof ADMIN_MODE !== 'undefined' && ADMIN_MODE ? '<div class="cz-row"><button class="btn btn-ghost cz-admin" onclick="cnAdminReset()">🛠 관리자: 이름 · 이불 · 베개 지우기</button></div>' : '') +
-    '<div class="cz-row"><button class="btn btn-ghost" onclick="cnPat()">🤲 살살 쓰다듬기</button><span class="cz-small">쓰다듬은 횟수 ' + (d.pats || 0) + (d.by ? ' · 이름 지은 사람: ' + esc(d.by) : '') + '</span></div>';
+    '<div class="cz-row"><button class="btn btn-ghost" onclick="cnPat()">🤲 살살 쓰다듬기</button><span class="cz-small">쓰다듬은 횟수 ' + (d.pats || 0) + ' · 간식 ' + (d.fed || 0) + '번' + (d.snack ? ' (마지막: ' + esc(d.snack) + ')' : '') + (d.by ? ' · 이름 지은 사람: ' + esc(d.by) : '') + '</span></div>';
   el.style.display = '';
   var inp = document.getElementById('cn-name'); inp.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) cnName(); };
 }
@@ -144,7 +231,7 @@ function cnAdminReset() {
   if (!confirm('관리자: 이 고양이의 이름 · 이불 · 베개를 모두 지울까요?')) return;
   cnUpdate(CZ.sel, function (d) { delete d.name; delete d.by; delete d.blanket; delete d.pillow; delete d.pats; });
 }
-function cnPat() {
+function cnPat() { if (CZ.sel) { cnPatCat(CZ.sel); return; }
   var c = CN_CATS.filter(function (x) { return x.id === CZ.sel; })[0];
   for (var i = 0; i < 4; i++) CZ.hearts.push({ x: c.x + (Math.random() - 0.5) * 60, y: c.y - 50, a: 1, s: 16 + Math.random() * 10 });
   cnUpdate(CZ.sel, function (d) { d.pats = (d.pats || 0) + 1; });
@@ -165,30 +252,33 @@ function cnLoaf(c) {
   c.closePath();
 }
 function cnDrawCat(c, cat, d, t) {
-  var br = 1 + Math.sin(t * 1.6 + cat.x) * 0.03, x = cat.x, y = cat.y, H = 104;
+  var br = 1 + Math.sin(t * 1.6 + cat.x) * 0.03, x = cat.x, y = cat.y, H = CN_H, W = cnW(cat);
   var P = CN_PILLOWS.filter(function (p) { return p.k === (d.pillow || ''); })[0], B = CN_BLANKETS.filter(function (b) { return b.k === (d.blanket || ''); })[0];
-  var im = czImg(cat.img), W = czOk(im) ? H * im.naturalWidth / im.naturalHeight : H * 1.3;
-  c.fillStyle = 'rgba(80,50,20,.14)'; c.beginPath(); c.ellipse(x, y - 2, W * 0.5, 9, 0, 0, 6.2832); c.fill();
-  /* 베개 (머리 밑) */
-  if (P && P.k) { c.fillStyle = P.c; czRR(c, x - W * 0.62, y - H * 0.3, W * 0.56, H * 0.34, 14); c.fill(); c.strokeStyle = CN_INK; c.lineWidth = 3; c.stroke(); }
-  czSprite(c, cat.img, x, y, H, false, br);                       /* 숨 쉬면 들썩 */
-  /* 이불 (몸 뒤쪽을 덮어요) */
-  if (B && B.k) {
-    var bx = x - W * 0.04, by = y - H * 0.62 * br, bw = W * 0.56, bh = H * 0.62 * br + 4;
-    var blanket = function () { c.beginPath(); c.moveTo(bx, by + 10); c.quadraticCurveTo(bx + bw * 0.5, by - 8, bx + bw, by + 14); c.lineTo(bx + bw + 4, by + bh); c.lineTo(bx - 6, by + bh); c.quadraticCurveTo(bx - 12, by + bh * 0.5, bx, by + 10); c.closePath(); };
-    blanket(); c.fillStyle = B.c; c.fill();
-    c.save(); blanket(); c.clip(); c.fillStyle = B.c2; c.strokeStyle = B.c2; c.lineWidth = 5;
-    if (B.p === 'dot') for (var dx = bx; dx < bx + bw + 10; dx += 14) for (var dy = by - 10; dy < by + bh; dy += 14) { c.beginPath(); c.arc(dx + ((dy - by) % 28 < 14 ? 7 : 0), dy, 2.6, 0, 6.2832); c.fill(); }
-    if (B.p === 'stripe') for (dx = bx - 40; dx < bx + bw + 20; dx += 14) { c.beginPath(); c.moveTo(dx, by - 10); c.lineTo(dx + 24, by + bh); c.stroke(); }
-    if (B.p === 'check') { c.globalAlpha = 0.55; for (dx = bx; dx < bx + bw; dx += 16) c.fillRect(dx, by - 10, 7, bh + 20); for (dy = by; dy < by + bh; dy += 16) c.fillRect(bx - 10, dy, bw + 20, 7); c.globalAlpha = 1; }
-    c.restore(); blanket(); c.strokeStyle = CN_INK; c.lineWidth = 3.2; c.stroke();
+  c.fillStyle = 'rgba(80,50,20,.14)'; c.beginPath(); c.ellipse(x, y - 2, W * 0.55, 7, 0, 0, 6.2832); c.fill();
+  /* 베개: 머리 밑에 큼직하게 */
+  if (P && P.k) {
+    c.fillStyle = P.c; czRR(c, x - W * 0.8, y - H * 0.44, W * 0.86, H * 0.52, 14); c.fill(); c.strokeStyle = CN_INK; c.lineWidth = 2.6; c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,.12)'; c.beginPath(); c.moveTo(x - W * 0.72, y - H * 0.18); c.lineTo(x - W * 0.02, y - H * 0.18); c.stroke();
   }
-  /* 이름표 */
+  cnSpr(c, 'cats.png', CN_ATLAS[cat.img], x, y, H, br);
+  /* 이불: 몸을 폭 덮어요 */
+  if (B && B.k) {
+    var bx = x - W * 0.22, by = y - H * 0.68 * br, bw = W * 0.86, bh = H * 0.68 * br + 6;
+    var blanket = function () { c.beginPath(); c.moveTo(bx, by + 8); c.quadraticCurveTo(bx + bw * 0.5, by - 10, bx + bw + 4, by + 12); c.lineTo(bx + bw + 10, by + bh); c.quadraticCurveTo(bx + bw * 0.5, by + bh + 6, bx - 8, by + bh); c.quadraticCurveTo(bx - 14, by + bh * 0.5, bx, by + 8); c.closePath(); };
+    blanket(); c.fillStyle = B.c; c.fill();
+    c.save(); blanket(); c.clip(); c.fillStyle = B.c2; c.strokeStyle = B.c2; c.lineWidth = 4;
+    if (B.p === 'dot') for (var dx = bx; dx < bx + bw + 12; dx += 11) for (var dy = by - 10; dy < by + bh + 8; dy += 11) { c.beginPath(); c.arc(dx + ((dy - by) % 22 < 11 ? 5 : 0), dy, 2.2, 0, 6.2832); c.fill(); }
+    if (B.p === 'stripe') for (dx = bx - 40; dx < bx + bw + 20; dx += 12) { c.beginPath(); c.moveTo(dx, by - 10); c.lineTo(dx + 20, by + bh + 8); c.stroke(); }
+    if (B.p === 'check') { c.globalAlpha = 0.55; for (dx = bx; dx < bx + bw + 10; dx += 13) c.fillRect(dx, by - 10, 6, bh + 24); for (dy = by; dy < by + bh + 8; dy += 13) c.fillRect(bx - 10, dy, bw + 24, 6); c.globalAlpha = 1; }
+    c.restore(); blanket(); c.strokeStyle = CN_INK; c.lineWidth = 2.6; c.stroke();
+  }
+  /* 이름표 (이름이 있거나 고른 고양이만, 작게) */
   var nm = d.name || '', sel = CZ.sel === cat.id;
-  c.font = 'bold 14px sans-serif'; var w = Math.max(70, c.measureText(nm || '이름 지어 주세요').width + 22);
-  c.fillStyle = sel ? '#ff8a65' : nm ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.6)'; czRR(c, x - w / 2, y + 6, w, 24, 12); c.fill();
-  c.strokeStyle = CN_INK; c.lineWidth = 2; c.stroke();
-  czText(c, nm || '이름 지어 주세요', x, y + 18, nm ? 14 : 12, sel ? '#fff' : nm ? '#4e342e' : '#8d6e63');
+  if (nm || sel) {
+    c.font = 'bold 12px sans-serif'; var w = Math.max(44, c.measureText(nm || '이름 없음').width + 16);
+    c.fillStyle = sel ? '#ff8a65' : 'rgba(255,255,255,.95)'; czRR(c, x - w / 2, y + 4, w, 19, 9); c.fill(); c.strokeStyle = CN_INK; c.lineWidth = 1.6; c.stroke();
+    czText(c, nm || '이름 없음', x, y + 14, 12, sel ? '#fff' : '#4e342e');
+  }
 }
 
 function cnDraw(c, t) {
@@ -215,6 +305,8 @@ function cnDraw(c, t) {
   c.fillStyle = '#ef9a9a'; c.beginPath(); c.ellipse(500, 520, 420, 70, 0, 0, 6.2832); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(500, 520, 395, 58, 0, 0, 6.2832); c.stroke(); c.setLineDash([]);
   CN_CATS.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (cat) { cnDrawCat(c, cat, CZ.data[cat.id] || {}, t); });
   CZ.zz.forEach(function (z) { c.globalAlpha = Math.max(0, z.a); czText(c, 'z', z.x, z.y, z.s, '#5c6bc0', '#fff'); }); c.globalAlpha = 1;
+  CZ.flies.forEach(function (f) { var e = f.k, x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 120; cnSpr(c, 'snacks.png', CN_SNACK_ATLAS[f.sn.k], x, y + 20, 40); });
+  CZ.yum.forEach(function (q) { c.globalAlpha = Math.min(1, q.a); cnSpr(c, 'snacks.png', CN_SNACK_ATLAS[q.sn.k], q.x - 30, q.y + 6, 30); czText(c, '냠냠!', q.x + 10, q.y - 6, 15, '#fff', '#e65100'); }); c.globalAlpha = 1;
   CZ.hearts.forEach(function (h) { c.globalAlpha = Math.max(0, h.a); czText(c, '💗', h.x, h.y, h.s, '#e91e63'); }); c.globalAlpha = 1;
 }
 

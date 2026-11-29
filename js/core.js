@@ -279,6 +279,7 @@ function applyRoomState(state) {
   ROOM_KNOWN_IDS.ids = nowIds;
   /* 게임에 같이 참여하는 명단: 테이블 안이면 그 테이블 사람들, 아니면 테이블에 안 간 사람들 */
   roomPlayersList = (typeof tblRoster === 'function') ? tblRoster(state.players) : state.players;
+  if (typeof botMarkCards === 'function') botMarkCards();   /* 혼자면 게임 이름 뒤에 🤖 */
   var amHost = (myPlayerId === roomHostId);
   renderLobbyPlayers(state.players);
   /* 예전엔 방장이 아니면 카드 목록(#card-grid) 전체를 통째로 숨겼는데, 그 안에는 방장만
@@ -526,6 +527,7 @@ function chooseMode(mode) {
   document.getElementById('mode-select').style.display = 'none';
   document.getElementById('mode-back').style.display = '';
   var hg = document.getElementById('heal-grid'); if (hg) hg.style.display = 'none';
+  if (typeof botMarkCards === 'function') setTimeout(botMarkCards, 0);
   document.getElementById('home-footer').style.display = '';
   if (mode === 'solo') {
     me.name = '나';

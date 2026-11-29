@@ -549,7 +549,7 @@ function accApplyAdminCoins(ac) {
   } catch (e) {}
 }
 setInterval(function () {
-  if (!ACC.token || document.visibilityState === 'hidden') return;
+  if (!ACC.token || document.visibilityState === 'hidden' || (window.CLOUD && CLOUD.on)) return;
   accApi('/api/account/data', 'GET').then(function (j) { if (j._status === 200 && j.adminCoins) accApplyAdminCoins(j.adminCoins); }).catch(function () {});
 }, 20000);
 
@@ -594,4 +594,5 @@ function accLogout() {
   });
 }
 
-(function () { accLoadAuth(); accRender(); if (ACC.token) accPull(); })();
+/* Supabase를 쓰면(cloud-config.js) 계정은 cloud.js가 맡아요 */
+(function () { if (window.CLOUD_CONFIG && CLOUD_CONFIG.url && CLOUD_CONFIG.anonKey) return; accLoadAuth(); accRender(); if (ACC.token) accPull(); })();

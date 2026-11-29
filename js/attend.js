@@ -29,6 +29,7 @@ function attRender() {
     '<button class="att-btn" ' + (done ? 'disabled' : 'onclick="attCheck()"') + '>' + (done ? '✅ 오늘 출석 완료<small>' + (d.lastGot ? '분필 +' + d.lastGot : '') + '</small>' : '🖍️ 출석하고 분필 받기<small>랜덤 · 가끔 대박!</small>') + '</button>';
 }
 function attCheck() {
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) return cloudAttendCheck();   /* ☁️ 서버에서 뽑아요 */
   var d = attLoad(), today = attDay(); if (d.last === today) return;
   d.streak = d.last === attYesterday() ? (d.streak || 0) + 1 : 1;
   d.last = today; d.total = (d.total || 0) + 1;
@@ -56,6 +57,7 @@ function attBoxTry() {
   var g = document.createElement('button'); g.id = 'att-gift'; g.className = 'att-gift'; g.title = '눌러서 분필 받기!'; g.textContent = '🎁';
   g.style.left = (8 + Math.random() * 78) + 'vw'; g.style.top = (22 + Math.random() * 55) + 'vh';
   g.onclick = function () {
+    if ((window.CLOUD && CLOUD.on && CLOUD.user)) return cloudGiftbox(g);
     var dd = attLoad(); if (dd.boxDay !== attDay()) { dd.boxDay = attDay(); dd.boxN = 0; }
     if ((dd.boxN || 0) >= ATT_BOX_MAX) { g.remove(); return; }
     dd.boxN = (dd.boxN || 0) + 1; attSave(dd);

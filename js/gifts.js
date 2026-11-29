@@ -5,34 +5,82 @@
    - giftPlay(id, host): host(보통 화면 전체) 위에 선물 연출을 띄워요
    - 이미지: img/gifts/*.webp (움직이는 webp) */
 
-var GIFT_IMG = {
-  heart: 'img/gifts/heart.webp', punch: 'img/gifts/punch.webp', wiggle: 'img/gifts/wiggle.webp', sniff: 'img/gifts/sniff.webp',
-  clap: 'img/gifts/clap.webp', dance: 'img/gifts/dance.webp', ballet: 'img/gifts/ballet.webp'
-};
+/* 그룹: 고양이 · 치이카와 (후원 창에서 탭으로 골라요). 값이 싼 것부터 보여줘요 */
+var GIFT_GROUPS = [{ id: 'cat', label: '🐱 고양이' }, { id: 'chii', label: '🐹 치이카와' }];
 var GIFTS = [
-  { id: 'heart',    name: '볼하트 냥',     price: 10,   dur: 3200,  lv: 1, thumb: 'heart' },
-  { id: 'punch',    name: '냥냥 펀치',     price: 30,   dur: 4600,  lv: 2, thumb: 'punch' },
-  { id: 'wiggle',   name: '흔들흔들 냥',   price: 50,   dur: 4800,  lv: 2, thumb: 'wiggle' },
-  { id: 'sniff',    name: '킁킁 냥',       price: 80,   dur: 6400,  lv: 3, thumb: 'sniff' },
-  { id: 'clap',     name: '짝짝 냥',       price: 100,  dur: 6400,  lv: 3, thumb: 'clap' },
-  { id: 'dance',    name: '춤신춤왕 냥',   price: 200,  dur: 7400,  lv: 4, thumb: 'dance' },
-  { id: 'ballet',   name: '발레 공주들',   price: 300,  dur: 7000,  lv: 4, thumb: 'ballet' },
-  { id: 'trio',     name: '냥 트리오',     price: 500,  dur: 9000,  lv: 5, thumb: 'wiggle', combo: true },
-  { id: 'concert',  name: '고양이 콘서트', price: 1000, dur: 12000, lv: 6, thumb: 'clap', combo: true },
-  { id: 'festival', name: '고양이 대축제', price: 3000, dur: 15000, lv: 7, thumb: 'dance', combo: true }
-];
+  { id: 'heart', grp: 'cat', price: 10, dur: 3200, lv: 1 },
+  { id: 'punch', grp: 'cat', price: 30, dur: 4600, lv: 2 },
+  { id: 'wiggle', grp: 'cat', price: 50, dur: 4800, lv: 2 },
+  { id: 'sniff', grp: 'cat', price: 80, dur: 6400, lv: 3 },
+  { id: 'clap', grp: 'cat', price: 100, dur: 6400, lv: 3 },
+  { id: 'dance', grp: 'cat', price: 200, dur: 7400, lv: 4 },
+  { id: 'ballet', grp: 'cat', price: 300, dur: 7000, lv: 4 },
+  { id: 'cat05', grp: 'cat', price: 10, dur: 3500, lv: 1 },
+  { id: 'cat11', grp: 'cat', price: 15, dur: 3500, lv: 1 },
+  { id: 'cat07', grp: 'cat', price: 20, dur: 3500, lv: 1 },
+  { id: 'cat03', grp: 'cat', price: 25, dur: 6798, lv: 1 },
+  { id: 'cat02', grp: 'cat', price: 30, dur: 7000, lv: 2 },
+  { id: 'cat06', grp: 'cat', price: 40, dur: 7598, lv: 2 },
+  { id: 'cat09', grp: 'cat', price: 50, dur: 7998, lv: 2 },
+  { id: 'cat04', grp: 'cat', price: 60, dur: 9000, lv: 2 },
+  { id: 'cat08', grp: 'cat', price: 70, dur: 9000, lv: 2 },
+  { id: 'cat10', grp: 'cat', price: 90, dur: 9000, lv: 3 },
+  { id: 'cat14', grp: 'cat', price: 120, dur: 9000, lv: 3 },
+  { id: 'cat12', grp: 'cat', price: 150, dur: 9000, lv: 3 },
+  { id: 'cat13', grp: 'cat', price: 180, dur: 9000, lv: 3 },
+  { id: 'cat01', grp: 'cat', price: 250, dur: 9000, lv: 4 },
+  { id: 'cat15', grp: 'cat', price: 350, dur: 9000, lv: 4 },
+  { id: 'ch15', grp: 'chii', price: 10, dur: 3500, lv: 1 },
+  { id: 'ch17', grp: 'chii', price: 10, dur: 3500, lv: 1 },
+  { id: 'ch18', grp: 'chii', price: 20, dur: 3500, lv: 1 },
+  { id: 'ch08', grp: 'chii', price: 20, dur: 3500, lv: 1 },
+  { id: 'ch01', grp: 'chii', price: 30, dur: 3500, lv: 2 },
+  { id: 'ch09', grp: 'chii', price: 30, dur: 3500, lv: 2 },
+  { id: 'ch07', grp: 'chii', price: 40, dur: 3500, lv: 2 },
+  { id: 'ch04', grp: 'chii', price: 50, dur: 3732, lv: 2 },
+  { id: 'ch06', grp: 'chii', price: 50, dur: 3732, lv: 2 },
+  { id: 'ch14', grp: 'chii', price: 60, dur: 3864, lv: 2 },
+  { id: 'ch10', grp: 'chii', price: 80, dur: 4664, lv: 3 },
+  { id: 'ch03', grp: 'chii', price: 80, dur: 4798, lv: 3 },
+  { id: 'ch05', grp: 'chii', price: 100, dur: 5198, lv: 3 },
+  { id: 'ch11', grp: 'chii', price: 120, dur: 5332, lv: 3 },
+  { id: 'ch13', grp: 'chii', price: 150, dur: 5580, lv: 3 },
+  { id: 'ch12', grp: 'chii', price: 200, dur: 5600, lv: 4 },
+  { id: 'ch16', grp: 'chii', price: 250, dur: 7380, lv: 4 },
+  { id: 'ch02', grp: 'chii', price: 300, dur: 9000, lv: 4 }
+].sort(function (a, b) { return a.grp === b.grp ? a.price - b.price : 0; });
+var GIFT_IMG = {};
+GIFTS.forEach(function (g) { g.thumb = g.id; GIFT_IMG[g.id] = 'img/gifts/' + g.id + '.webp'; });
 function giftById(id) { for (var i = 0; i < GIFTS.length; i++) if (GIFTS[i].id === id) return GIFTS[i]; return null; }
 /* 따로 띄운 채팅 창(about:blank)에서도 이미지가 보이게 절대 주소로 */
 function giftSrc(k) { try { return new URL(GIFT_IMG[k], location.href).href; } catch (e) { return GIFT_IMG[k]; } }
 
-/* 선물 고르는 칸 (후원 창 · 채팅 후원 바 공용). onPick(gift) */
+/* 선물 고르는 칸 (후원 창 · 채팅 후원 바 공용): 위에 그룹 탭, 아래에 고른 그룹의 선물들 */
 function giftGridHtml(cls, selId) {
-  return GIFTS.map(function (g) {
-    return '<button type="button" class="gift-tile ' + (cls || '') + (g.id === selId ? ' on' : '') + '" data-gift="' + g.id + '" title="' + g.name + ' · ' + (g.dur / 1000).toFixed(0) + '초">' +
-      '<span class="gift-thumb">' + (g.combo ? '<i class="gift-x">' + (g.id === 'trio' ? '×3' : g.id === 'concert' ? '×5' : '×7') + '</i>' : '') + '<img src="' + giftSrc(g.thumb) + '" alt=""></span>' +
-      '<span class="gift-name">' + g.name + '</span><span class="gift-price">' + CHALK_IMG + g.price + '</span></button>';
+  var sel = giftById(selId) || GIFTS[0], grp = sel.grp;
+  var tabs = '<div class="gift-tabs">' + GIFT_GROUPS.map(function (t) {
+    return '<button type="button" class="gift-tab' + (t.id === grp ? ' on' : '') + '" data-grp="' + t.id + '">' + t.label + '</button>';
+  }).join('') + '</div>';
+  return tabs + GIFTS.map(function (g) {
+    return '<button type="button" class="gift-tile ' + (cls || '') + (g.id === sel.id ? ' on' : '') + '" data-gift="' + g.id + '" data-grp="' + g.grp + '"' + (g.grp !== grp ? ' style="display:none"' : '') + '>' +
+      '<span class="gift-thumb"><img src="' + giftSrc(g.thumb) + '" alt="" loading="lazy"></span>' +
+      '<span class="gift-price">' + CHALK_IMG + g.price + '</span></button>';
   }).join('');
 }
+/* 탭 누르면 그 그룹만 보이고, 그 그룹의 첫 선물이 골라져요 */
+function giftTabClick(t) {
+  var box = t.parentNode.parentNode, grp = t.getAttribute('data-grp'), first = null;
+  box.querySelectorAll('.gift-tab').forEach(function (x) { x.classList.toggle('on', x === t); });
+  box.querySelectorAll('.gift-tile').forEach(function (x) {
+    var show = x.getAttribute('data-grp') === grp;
+    x.style.display = show ? '' : 'none';
+    if (x.classList.contains('on') && !show) x.classList.remove('on');
+    if (show && !first) first = x;
+  });
+  if (first && !box.querySelector('.gift-tile.on')) first.classList.add('on');
+  var cu = box.parentNode && box.parentNode.querySelector('#donate-custom, .lc-amt-custom'); if (cu) cu.value = '';
+}
+document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.gift-tab'); if (t && t.ownerDocument === document) giftTabClick(t); }, true);
 
 /* ---------- 연출 ---------- */
 var GIFT_CSS = '\
@@ -56,7 +104,6 @@ var GIFT_CSS = '\
 @keyframes gfBob{50%{transform:translateY(-14px)}}\
 .gift-cat.peek{position:absolute;bottom:-6px;animation:gfPeek 1s cubic-bezier(.2,1.3,.4,1) both}\
 @keyframes gfPeek{from{transform:translateY(105%)}to{transform:translateY(0)}}\
-.gift-frame{border-radius:28px;border:6px solid #ffd54f;box-shadow:0 0 0 6px #fff8e1,0 0 50px 12px rgba(255,213,79,.85)}\
 .gift-row{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:min(18px,2vw)}\
 .gift-row .gift-cat:nth-child(2n){animation-delay:.15s,.85s}.gift-row .gift-cat:nth-child(3n){animation-delay:.3s,1s}\
 .gift-parade{position:absolute;bottom:4%;left:0;display:flex;gap:40px;animation:gfParade 7s linear infinite;white-space:nowrap}\
@@ -85,7 +132,9 @@ function giftEnsureCss(doc) {
 }
 function giftR(a, b) { return a + Math.random() * (b - a); }
 /* 떠오르는 하트 / 떨어지는 반짝이 / 터지는 불꽃 / 꽃가루 */
+var GIFT_FX_OK = false;   /* 날아다니는 이모지 · 꽃가루는 500개 이상 후원일 때만 */
 function giftParticles(layer, doc, kind, n, emojis, span) {
+  if (!GIFT_FX_OK) return;
   for (var i = 0; i < n; i++) (function (i) {
     setTimeout(function () {
       if (!layer.parentNode) return;
@@ -126,12 +175,12 @@ function giftCat(doc, key, size, cls) {
 
 /* 방송 후원 알림처럼: 알림 위에 뜨는 움짤 (비쌀수록 크게) */
 function giftAlertImg(g) {
-  if (g.combo) return '';                                    /* 콤보는 화면 가운데에 고양이들이 따로 나와요 */
   var px = Math.round(Math.min(340, 150 + Math.log10(g.price / 10 + 1) * 90));
   if (g.id === 'dance') px = Math.round(px * 1.5);           /* 그림 속 고양이가 작아서 크게 */
-  return '<img class="da-gift' + (g.id === 'ballet' ? ' framed' : '') + '" src="' + giftSrc(g.thumb) + '" style="width:min(' + px + 'px,62vw)" alt="">';
+  return '<img class="da-gift" src="' + giftSrc(g.thumb) + '" style="width:min(' + px + 'px,62vw)" alt="">';
 }
-function giftPlay(id, host, label, fxOnly) {
+function giftPlay(id, host, label, fxOnly, amount) {
+  GIFT_FX_OK = (amount || 0) >= 500;
   var g = giftById(id); if (!g) return 0;
   host = host || document.body;
   var doc = host.ownerDocument || document;
@@ -139,75 +188,32 @@ function giftPlay(id, host, label, fxOnly) {
   var L = doc.createElement('div'); L.className = 'gift-layer';
   var add = function (el) { L.appendChild(el); return el; };
   var div = function (cls) { var d = doc.createElement('div'); d.className = cls; return d; };
-  var row, i;
-  switch (g.id) {
-    case 'heart':
-      if (!fxOnly) add(giftCat(doc, 'heart', 'min(240px,55vw)'));
-      giftParticles(L, doc, 'up', 10, ['💗', '💕', '🩷'], 1500);
-      break;
-    case 'punch':
-      if (!fxOnly) add(giftCat(doc, 'punch', 'min(280px,62vw)', 'bob'));
-      giftParticles(L, doc, 'up', 14, ['💥', '👊', '💗'], 3000);
-      break;
-    case 'wiggle':
-      if (!fxOnly) add(giftCat(doc, 'wiggle', 'min(280px,62vw)', 'bob'));
-      giftParticles(L, doc, 'up', 16, ['🎵', '🎶', '✨'], 3200);
-      break;
-    case 'sniff':
-      add(div('gift-glow'));
-      if (!fxOnly) add(giftCat(doc, 'sniff', 'min(440px,92vw)', 'peek'));
-      giftParticles(L, doc, 'up', 24, ['💗', '👃', '✨', '💕'], 5000);
-      break;
-    case 'clap':
-      add(div('gift-glow'));
-      if (!fxOnly) add(giftCat(doc, 'clap', 'min(330px,72vw)', 'bob'));
-      giftParticles(L, doc, 'down', 30, ['✨', '⭐', '👏'], 5000);
-      break;
-    case 'dance':
-      add(div('gift-rays')); add(div('gift-glow'));
-      if (!fxOnly) add(giftCat(doc, 'dance', 'min(380px,84vw)', 'bob'));
-      giftParticles(L, doc, 'up', 30, ['💖', '🎵', '💃'], 6000);
-      giftParticles(L, doc, 'down', 30, ['✨', '⭐'], 6000);
-      break;
-    case 'ballet':
-      add(div('gift-rays'));
-      if (!fxOnly) add(giftCat(doc, 'ballet', 'min(400px,86vw)', 'gift-frame bob'));
-      giftParticles(L, doc, 'down', 44, ['✨', '💎', '👑', '🩰', '🌸'], 5800);
-      giftParticles(L, doc, 'conf', 30, null, 4000);
-      break;
-    case 'trio':
-      add(div('gift-glow'));
-      row = add(div('gift-row'));
-      ['punch', 'wiggle', 'clap'].forEach(function (k) { row.appendChild(giftCat(doc, k, 'min(230px,30vw)', 'bob')); });
-      giftParticles(L, doc, 'conf', 60, null, 7500);
-      giftParticles(L, doc, 'up', 36, ['💖', '💗', '🎉', '✨'], 7500);
-      break;
-    case 'concert':
-      add(div('gift-bg dim')); add(div('gift-spot l')); add(div('gift-spot r'));
-      add(div('gift-banner low')).textContent = '🎤 고양이 콘서트 🎤';
-      row = add(div('gift-row'));
-      ['punch', 'wiggle', 'dance', 'clap', 'heart'].forEach(function (k, j) { row.appendChild(giftCat(doc, k, j === 2 ? 'min(260px,24vw)' : 'min(180px,17vw)', 'bob')); });
-      giftParticles(L, doc, 'conf', 110, null, 10500);
-      giftParticles(L, doc, 'up', 40, ['🎵', '🎶', '💖', '⭐'], 10500);
-      for (i = 0; i < 6; i++) setTimeout(function () { if (L.parentNode) giftFirework(L, doc); }, 1500 + i * 1600);
-      break;
-    case 'festival':
-      add(div('gift-bg rainbow')); add(div('gift-rays'));
-      add(div('gift-banner low low2')).textContent = '🎉 고양이 대축제 🎉';
-      var par = add(div('gift-parade'));
-      ['punch', 'wiggle', 'clap', 'heart', 'dance', 'sniff', 'ballet'].forEach(function (k) { var im = doc.createElement('img'); im.src = giftSrc(k); par.appendChild(im); });
-      row = add(div('gift-row')); row.style.marginBottom = '8vh';
-      row.appendChild(giftCat(doc, 'dance', 'min(250px,34vw)', 'bob'));
-      row.appendChild(giftCat(doc, 'ballet', 'min(270px,36vw)', 'gift-frame bob'));
-      giftParticles(L, doc, 'conf', 180, null, 13500);
-      giftParticles(L, doc, 'up', 60, ['💖', '🎊', '🎉', '🌈', '⭐', '🐱'], 13500);
-      giftParticles(L, doc, 'down', 40, ['✨', '💎', '👑'], 13500);
-      for (i = 0; i < 14; i++) setTimeout(function () { if (L.parentNode) giftFirework(L, doc); }, 600 + i * 900);
-      break;
-  }
+  /* 비쌀수록(lv) 빛 · 햇살 · 꽃가루가 더해져요. 테두리는 씌우지 않아요 */
+  var size = ['min(240px,55vw)', 'min(280px,62vw)', 'min(330px,72vw)', 'min(380px,84vw)'][g.lv - 1];
+  var emo = g.grp === 'chii' ? ['💗', '✨', '🎵', '🌸'] : ['💗', '🐾', '✨', '💕'];
+  if (g.lv >= 4) add(div('gift-rays'));
+  if (g.lv >= 3) add(div('gift-glow'));
+  if (!fxOnly) add(giftCat(doc, g.thumb, size, g.lv >= 2 ? 'bob' : ''));
+  giftParticles(L, doc, 'up', 8 + g.lv * 8, emo, g.dur - 1500);
+  if (g.lv >= 3) giftParticles(L, doc, 'down', 10 * g.lv, ['✨', '⭐'], g.dur - 1500);
+  if (g.lv >= 4) giftParticles(L, doc, 'conf', 30, null, g.dur - 2000);
   if (label) add(div('gift-tag')).textContent = label;
   host.appendChild(L);
   setTimeout(function () { L.classList.add('out'); }, g.dur - 600);
   setTimeout(function () { L.remove(); }, g.dur);
   return g.dur;
+}
+
+/* 분필만 / 사진 · 영상 후원이 500개 이상이면 축하 이모지가 날아다녀요 */
+function giftCelebrate(host, amount, ms) {
+  if ((amount || 0) < 500) return;
+  host = host || document.body; var doc = host.ownerDocument || document; giftEnsureCss(doc);
+  var L = doc.createElement('div'); L.className = 'gift-layer'; host.appendChild(L);
+  GIFT_FX_OK = true;
+  var big = amount >= 3000, n = big ? 70 : amount >= 1000 ? 45 : 28;
+  giftParticles(L, doc, 'up', n, ['💖', '🎉', '✨', '🖍️', '⭐', '💸'], (ms || 5000) - 1500);
+  giftParticles(L, doc, 'conf', big ? 120 : 50, null, (ms || 5000) - 1500);
+  if (big) for (var i = 0; i < 6; i++) setTimeout(function () { if (L.parentNode) giftFirework(L, doc); }, 400 + i * 700);
+  setTimeout(function () { L.classList.add('out'); }, (ms || 5000) - 600);
+  setTimeout(function () { L.remove(); }, ms || 5000);
 }

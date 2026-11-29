@@ -21,18 +21,16 @@ function bzNew() {
 
 /* 맨 윗줄에 새 벽돌과 + 아이템을 만들어요 */
 function bzSpawnRow() {
-  var itemCol = Math.floor(Math.random() * BZ_COLS), any = false, c;
+  /* 벽돌 개수는 라운드만큼 천천히 늘어요: 1라운드 1개, 2라운드 2개 … 6라운드부터 최대 6개 */
+  var itemCol = Math.floor(Math.random() * BZ_COLS), c;
   BZ.items.push({ c: itemCol, row: 0 });
-  for (c = 0; c < BZ_COLS; c++) {
-    if (c === itemCol) continue;
-    if (Math.random() < 0.55) {
-      var hp = BZ.round + (Math.random() < 0.3 ? BZ.round : 0);
-      BZ.bricks.push({ c: c, row: 0, hp: hp, hit: 0 }); any = true;
-    }
-  }
-  if (!any) {
-    c = (itemCol + 1 + Math.floor(Math.random() * (BZ_COLS - 1))) % BZ_COLS;
-    BZ.bricks.push({ c: c, row: 0, hp: BZ.round, hit: 0 });
+  var cols = []; for (c = 0; c < BZ_COLS; c++) if (c !== itemCol) cols.push(c);
+  cols.sort(function () { return Math.random() - 0.5; });
+  var n = Math.min(BZ.round, cols.length);
+  if (BZ.round > cols.length) n = Math.max(3, cols.length - Math.floor(Math.random() * 3));   /* 그 뒤로는 3~6개 */
+  for (var k = 0; k < n; k++) {
+    var hp = BZ.round + (BZ.round >= 10 && Math.random() < 0.2 ? BZ.round : 0);   /* 두 배 벽돌은 10라운드부터 가끔 */
+    BZ.bricks.push({ c: cols[k], row: 0, hp: hp, hit: 0 });
   }
 }
 

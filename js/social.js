@@ -69,6 +69,35 @@ function socGameNotice(game) {
   if (typeof coinToast === 'function') coinToast('🎮 같이 게임이 시작됐어요! 위의 "같이 게임"을 눌러요');
 }
 
+/* 👥 접속 현황: 사람 수를 누르면 누가 있는지 · 자리 비움 · 어느 테이블에서 게임 중인지 보여줘요 */
+function socWhoToggle(e) {
+  if (e) e.stopPropagation();
+  SOC.whoOpen = !SOC.whoOpen;
+  var p = document.getElementById('soc-who-pop');
+  if (!SOC.whoOpen) { if (p) p.remove(); return; }
+  socWhoRender();
+  setTimeout(function () { document.addEventListener('click', socWhoOutside); }, 0);
+}
+function socWhoOutside(e) {
+  var p = document.getElementById('soc-who-pop');
+  if (p && p.contains(e.target)) return;
+  SOC.whoOpen = false; if (p) p.remove(); document.removeEventListener('click', socWhoOutside);
+}
+function socWhoRender() {
+  var btn = document.getElementById('soc-who'); if (!btn) return;
+  var all = (typeof ROOM_ALL_PLAYERS !== 'undefined' && ROOM_ALL_PLAYERS && ROOM_ALL_PLAYERS.length) ? ROOM_ALL_PLAYERS : (roomPlayersList || []);
+  var host = typeof ROOM_SERVER_HOST !== 'undefined' && ROOM_SERVER_HOST ? ROOM_SERVER_HOST : roomHostId;
+  var away = all.filter(function (p) { return p.away; }).length;
+  var list = all.slice().sort(function (a, b) { return (a.id === myPlayerId ? -1 : 0) - (b.id === myPlayerId ? -1 : 0) || (a.away ? 1 : 0) - (b.away ? 1 : 0); });
+  var p = document.getElementById('soc-who-pop');
+  if (!p) { p = document.createElement('div'); p.id = 'soc-who-pop'; p.className = 'soc-who-pop'; btn.parentNode.appendChild(p); }
+  p.innerHTML = '<div class="soc-who-h"><b>👥 접속 현황</b><span>접속 ' + (all.length - away) + '명' + (away ? ' · 💤 자리 비움 ' + away + '명' : '') + '</span></div>' +
+    list.map(function (q) {
+      return '<div class="soc-who-row' + (q.away ? ' away' : '') + '"><i class="soc-dot"></i><b>' + (q.id === host ? '👑 ' : '') + esc(q.name || '?') + (q.id === myPlayerId ? ' (나)' : '') + '</b>' +
+        '<span>' + (q.away ? '💤 잠깐 자리 비움' : '접속 중') + (typeof tblBadge === 'function' ? tblBadge(q.id) : '') + '</span></div>';
+    }).join('') || '<div class="soc-who-row">아직 아무도 없어요</div>';
+}
+
 /* 💸 후원 */
 function socDonate() { if (typeof donateOpen === 'function') donateOpen(); }
 
@@ -83,6 +112,7 @@ function socPollChat() {
     chatRenderInto(document.getElementById('soc-chat-messages'), msgs, SOC.tracker, '친구들과 이야기해요! 👋');
     var who = document.getElementById('soc-who');
     if (who) who.textContent = '👥 ' + ((typeof ROOM_ALL_PLAYERS !== 'undefined' && ROOM_ALL_PLAYERS && ROOM_ALL_PLAYERS.length) ? ROOM_ALL_PLAYERS.length : (roomPlayersList || []).length) + '명';
+    if (SOC.whoOpen) socWhoRender();
   });
 }
 function socSendChat() {

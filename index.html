@@ -1446,7 +1446,7 @@ window.addEventListener('load', function () {
     <div class="soc-actions">
       <button class="btn btn-ghost" onclick="socOpenGames()">🎮 같이 게임</button>
       <button class="btn btn-ghost" onclick="socDonate()">💸 후원</button>
-      <span class="soc-who" id="soc-who"></span>
+      <button class="soc-who" id="soc-who" onclick="socWhoToggle(event)" title="누가 있는지 보기"></button>
     </div>
     <div class="soc-body">
       <section class="soc-stage" id="soc-stage">
@@ -1623,7 +1623,10 @@ window.addEventListener('load', function () {
 <script src="js/aquarium.js"></script>
 <script src="js/stars.js"></script>
 <script src="js/cozy.js"></script>
+<script src="js/supabase.min.js"></script>
+<script src="js/cloud-config.js"></script>
 <script src="js/account.js"></script>
+<script src="js/cloud.js"></script>
 <script src="js/pptx-writer.js"></script>
 <script src="js/homework.js"></script>
 <script src="js/social.js"></script>

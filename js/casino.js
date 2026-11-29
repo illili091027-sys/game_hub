@@ -80,9 +80,8 @@ function csPick(p) { if (CS.busy) return; CS.pick[CS.tab] = p; csRefresh(); }
 /* 정산: mult배를 돌려받음 (0이면 걸었던 분필을 잃음, 1이면 본전) */
 function csSettle(stake, mult, winText, loseText) {
   var back = Math.floor(stake * mult), net = back - stake;
-  var w = walletLoad();
-  w.coins = Math.max(0, Math.round(w.coins + net));
-  walletSave(w);
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) cloudCasino(stake, mult, CS.tab);   /* ☁️ 서버에서 정산 */
+  else { var w = walletLoad(); w.coins = Math.max(0, Math.round(w.coins + net)); walletSave(w); }
   CS.busy = false; CS.live = false;
   var big = mult >= 3;
   if (net > 0) {
@@ -354,7 +353,7 @@ function csCupPlace(pos, ball) {
 function csCupHelp(t) { var h = csEl('cs-yhelp'); if (h) h.innerHTML = t; }
 /* 난이도: 보통은 적당히 어렵게(×2), 초고속은 눈이 따라가기 힘들 만큼 빠르게(×3) */
 var CS_YB = {
-  normal: { mult: 2, total: 14, d0: 280, step: 10, min: 150, gap: 30 },
+  normal: { mult: 2, total: 20, d0: 220, step: 8, min: 110, gap: 16 },   /* 더 많이 · 더 빠르게 섞어요 */
   fast:   { mult: 3, total: 26, d0: 170, step: 5,  min: 70,  gap: 6 }
 };
 function csYabawi(level) {

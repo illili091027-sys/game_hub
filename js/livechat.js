@@ -27,7 +27,9 @@ function walletSave(w) {
   walletRender();
 }
 function walletCoins() { return walletLoad().coins; }
-function walletAdd(n, reason) {
+function walletAdd(n, reason, cloudReason) {
+  /* ☁️ Supabase: 분필은 서버가 바꿔요 (cloud.js) */
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) { if (n > 0) { cloudEarn(cloudReason || 'solo', n); coinToast('+' + n + ' 🖍️' + (reason ? ' ' + reason : '')); } else if (n < 0) cloudSpend(cloudReason || 'misc', -n); return; }
   var w = walletLoad();
   w.coins = Math.max(0, Math.round(w.coins + n));
   walletSave(w);
@@ -50,8 +52,8 @@ function coinAwardRank(key, rank, total) {
   w.awarded[key] = Date.now();
   var n = rank <= 3 ? COIN_RANK_REWARD[rank - 1] : COIN_JOIN_REWARD;
   if (total && total < 2) n = COIN_JOIN_REWARD;
-  w.coins += n;
-  walletSave(w);
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) { walletSave(w); cloudEarn('rank', n, 'rank:' + key); }
+  else { w.coins += n; walletSave(w); }
   coinToast('+' + n + ' 🖍️ ' + (rank <= 3 ? rank + '등 보상!' : '참가 보상!'));
 }
 
@@ -75,8 +77,9 @@ function soloCoin(amount, reason, onceKey) {
   if (!w.daily || w.daily.d !== today) w.daily = { d: today, n: 0 };
   var give = Math.min(amount, SOLO_DAILY_CAP - w.daily.n);
   if (give <= 0) { walletSave(w); coinToast('오늘 혼자 하기 분필은 다 받았어요 (하루 ' + SOLO_DAILY_CAP + ')'); return 0; }
-  w.daily.n += give; w.coins += give;
-  walletSave(w);
+  w.daily.n += give;
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) { walletSave(w); cloudEarn('solo', give, onceKey ? 'once:' + onceKey : null); }
+  else { w.coins += give; walletSave(w); }
   coinToast('+' + give + ' 🖍️ ' + (reason || ''));
   return give;
 }
@@ -123,9 +126,11 @@ function donateOpen(toPid) {
     '<div class="donate-title">💸 후원하기 <span class="donate-have">내 분필 ' + CHALK_IMG + ' <b class="coin-balance">' + have + '</b></span></div>' +
     '<div class="donate-label">누구에게?</div>' +
     '<div class="donate-to">' + others.map(function (p, i) { return '<button type="button" class="donate-chip' + ((toPid ? p.id === toPid : i === 0) ? ' on' : '') + '" data-pid="' + p.id + '">' + esc(p.name) + '</button>'; }).join('') + '</div>' +
-    '<div class="donate-label">🎁 선물 고르기 <small>(비쌀수록 길고 화려해요)</small></div>' +
+    '<div class="donate-label">🎁 선물 고르기</div>' +
     '<div class="gift-grid">' + giftGridHtml('', 'heart') + '</div>' +
     '<div class="donate-amts"><span class="donate-or">선물 없이 분필만</span><input type="number" id="donate-custom" min="1" placeholder="직접" /></div>' +
+    '<div class="donate-label">📷 사진 · 영상 후원 <small>사진 ' + DON_MEDIA_PRICE.image + ' · 영상(10초 · 1.5MB까지) ' + DON_MEDIA_PRICE.video + '</small></div>' +
+    '<div class="donate-media"><label class="btn btn-ghost">📎 파일 고르기<input type="file" id="donate-file" accept="image/*,video/*" hidden></label><span id="donate-mprev" class="donate-mprev">사진이나 짧은 영상을 골라요</span></div>' +
     '<div class="donate-label">후원 메시지 <small>(목소리로 읽어줘요)</small></div>' +
     '<input type="text" id="donate-msg" maxlength="60" placeholder="예: 그림 너무 잘 그린다ㅋㅋ" />' +
     '<div class="donate-fee">💡 후원하면 수수료 10%를 떼고 받는 친구에게 가요</div>' +
@@ -135,39 +140,96 @@ function donateOpen(toPid) {
   box.style.display = 'flex';
   var pick = function (sel, cls) { box.querySelectorAll(sel).forEach(function (b) { b.onclick = function () { box.querySelectorAll(sel).forEach(function (x) { x.classList.toggle('on', x === b); }); if (cls) document.getElementById('donate-custom').value = ''; }; }); };
   pick('.donate-to .donate-chip'); pick('.gift-grid .gift-tile', true);
-  document.getElementById('donate-custom').oninput = function () { box.querySelectorAll('.gift-grid .gift-tile').forEach(function (x) { x.classList.remove('on'); }); };
+  DON_MEDIA = null;
+  box.querySelectorAll('.gift-grid .gift-tile').forEach(function (b) { b.addEventListener('click', donateMediaClear); });
+  document.getElementById('donate-file').onchange = function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    donateReadMedia(f, function (m, why) {
+      var pv = document.getElementById('donate-mprev');
+      if (!m) { pv.textContent = why; DON_MEDIA = null; return; }
+      DON_MEDIA = m;
+      box.querySelectorAll('.gift-grid .gift-tile').forEach(function (x) { x.classList.remove('on'); }); document.getElementById('donate-custom').value = '';
+      pv.innerHTML = (m.type === 'image' ? '<img src="' + m.data + '">' : '<video src="' + m.data + '" muted autoplay loop playsinline></video>') + '<b>' + CHALK_IMG + DON_MEDIA_PRICE[m.type] + '</b><button type="button" onclick="donateMediaClear()">✕</button>';
+    });
+  };
+  document.getElementById('donate-custom').oninput = function () { box.querySelectorAll('.gift-grid .gift-tile').forEach(function (x) { x.classList.remove('on'); }); donateMediaClear(); };
   document.getElementById('donate-cancel').onclick = function () { box.style.display = 'none'; };
   var msgIn = document.getElementById('donate-msg');
   msgIn.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById('donate-send').click(); } };
   document.getElementById('donate-send').onclick = function () {
     var toB = box.querySelector('.donate-to .donate-chip.on');
     var gB = box.querySelector('.gift-grid .gift-tile.on'), gift = gB ? giftById(gB.getAttribute('data-gift')) : null;
-    var amt = gift ? gift.price : Math.floor(+document.getElementById('donate-custom').value || 0);
+    var media = DON_MEDIA; if (media) gift = null;
+    var amt = media ? DON_MEDIA_PRICE[media.type] : gift ? gift.price : Math.floor(+document.getElementById('donate-custom').value || 0);
     var err = document.getElementById('donate-err');
     if (!toB) { err.textContent = '받을 친구를 골라요!'; return; }
     if (!(amt > 0)) { err.textContent = '선물을 고르거나 분필 개수를 정해요!'; return; }
     if (amt > walletCoins()) { err.textContent = '분필이 모자라요 😢 (게임에서 이기면 분필을 받아요)'; return; }
     var to = toB.getAttribute('data-pid'), toName = toB.textContent;
     var msg = msgIn.value.trim().slice(0, 60);
-    walletAdd(-amt);
-    var id = chatNewId();
+    var id = chatNewId(), sendBtn = this;
+    sendBtn.disabled = true;
+    donatePay(to, amt, id, { gift: gift ? gift.id : '', media: media ? media.type : '' }).then(function (paid) {
+    sendBtn.disabled = false;
+    if (!paid) { err.textContent = '후원을 보내지 못했어요'; return; }
     /* 내가 보낸 후원은 내 화면에서 다시 알림이 안 뜨게 */
     var w = walletLoad(); w.got[id] = Date.now(); walletSave(w);
     chatPushMessage(groupChatKey(), {
       id: id, pid: myPlayerId, name: me.name, ts: Date.now(),
-      text: donateText(toName, amt, gift, msg),
-      don: { to: to, toName: toName, amount: amt, msg: msg, gift: gift ? gift.id : '' }
+      text: donateText(toName, amt, gift, msg, media),
+      don: { to: to, toName: toName, amount: amt, msg: msg, gift: gift ? gift.id : '', media: media ? media.type : '' }
     }).then(function () { if (typeof groupPoll === 'function') groupPoll(); lcPoll(true); });
-    donateAlert({ name: me.name, toName: toName, amount: amt, msg: msg, gift: gift ? gift.id : '' });
+    /* 사진 · 영상은 채팅이 무거워지지 않게 따로 저장해요 */
+    if (media) DBset(roomKey('donmedia_' + id), { type: media.type, data: media.data, at: Date.now() });
+    donateAlert({ id: id, name: me.name, toName: toName, amount: amt, msg: msg, gift: gift ? gift.id : '', media: media ? media.type : '', mediaData: media ? media.data : null });
+    DON_MEDIA = null;
     box.style.display = 'none';
+    });
   };
+}
+/* 후원 분필 내기: Supabase면 서버가 받는 친구 계정으로 바로 옮겨요 (수수료 10%) */
+function donatePay(to, amt, id, meta) {
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) return cloudDonate(to, amt, id, meta);
+  walletAdd(-amt);
+  return Promise.resolve(true);
 }
 
 /* 후원 수수료: 받는 사람은 90%만 받아요 (소수점은 버림) */
 var DONATE_FEE = 0.1;
 function donateNet(amount) { return Math.max(0, Math.floor((Math.floor(amount || 0)) * (1 - DONATE_FEE))); }
-function donateText(toName, amt, gift, msg) {
-  return '💸 ' + toName + '님에게 ' + (gift ? '🎁' + gift.name + ' (분필 ' + amt + '개)' : '분필 ' + amt + '개') + ' 후원!' + (msg ? ' “' + msg + '”' : '');
+function donateText(toName, amt, gift, msg, media) {
+  return '💸 ' + toName + '님에게 ' + (media ? (media.type === 'video' ? '🎬 영상' : '📷 사진') + ' 후원 (분필 ' + amt + '개)' : gift ? '🎁 선물 (분필 ' + amt + '개)' : '분필 ' + amt + '개') + ' 후원!' + (msg ? ' “' + msg + '”' : '');
+}
+/* 📷 사진 · 영상 후원 (비싸요) */
+var DON_MEDIA_PRICE = { image: 500, video: 1000 }, DON_MEDIA = null;
+function donateMediaClear() { DON_MEDIA = null; var pv = document.getElementById('donate-mprev'); if (pv) pv.textContent = '사진이나 짧은 영상을 골라요'; var f = document.getElementById('donate-file'); if (f) f.value = ''; }
+function donateReadMedia(file, cb) {
+  if (/^image\//.test(file.type)) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {   /* 640px 안으로 줄여서 가볍게 */
+        var k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        cb({ type: 'image', data: c.toDataURL('image/jpeg', 0.78) });
+      };
+      im.onerror = function () { cb(null, '이 사진은 열 수 없어요'); };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file); return;
+  }
+  if (/^video\//.test(file.type)) {
+    if (file.size > 1.5 * 1024 * 1024) { cb(null, '영상이 너무 커요 (1.5MB까지)'); return; }
+    var fr2 = new FileReader();
+    fr2.onload = function () {
+      var v = document.createElement('video'); v.preload = 'metadata';
+      v.onloadedmetadata = function () { if (v.duration > 10.5) cb(null, '영상은 10초까지만 돼요'); else cb({ type: 'video', data: fr2.result, dur: v.duration }); };
+      v.onerror = function () { cb(null, '이 영상은 열 수 없어요'); };
+      v.src = fr2.result;
+    };
+    fr2.readAsDataURL(file); return;
+  }
+  cb(null, '사진이나 영상만 돼요');
 }
 /* 후원 알림: 화면 위에 크게 + 목소리 + 선물 영상 (여러 개 오면 차례대로) */
 var DON_QUEUE = [], DON_BUSY = false;
@@ -182,18 +244,21 @@ function donateNext() {
   var gift = (typeof giftById === 'function' && d.gift) ? giftById(d.gift) : null;
   /* 방송 후원 알림 느낌: 움짤 + "닉네임님 선물 후원" + 테두리 글씨 메시지 */
   el.className = 'donate-alert stream';
-  el.innerHTML = (gift ? giftAlertImg(gift) : '<div class="da-coins">' + CHALK_IMG + CHALK_IMG + CHALK_IMG + '</div>') +
-    '<div class="da-head"><span class="da-name">' + esc(d.name) + '</span>님 ' + (gift ? '<span class="da-amt">🎁' + esc(gift.name) + '</span> <span class="da-sub">(' + CHALK_IMG + d.amount + ')</span>' : '<span class="da-amt">' + CHALK_IMG + d.amount + '개</span>') + ' 후원' +
+  el.innerHTML = (d.media ? '<div class="da-media" id="da-media">' + (d.mediaData ? donateMediaTag(d.media, d.mediaData) : '<span>📷 불러오는 중…</span>') + '</div>' : gift ? giftAlertImg(gift) : '<div class="da-coins">' + CHALK_IMG + CHALK_IMG + CHALK_IMG + '</div>') +
+    '<div class="da-head"><span class="da-name">' + esc(d.name) + '</span>님 <span class="da-amt">' + CHALK_IMG + d.amount + '개</span> 후원' +
     '<div class="da-to">→ ' + esc(d.toName) + '님에게</div></div>' + (d.msg ? '<div class="da-msg">' + esc(d.msg) + '</div>' : '');
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   if (typeof mmSound === 'function') mmSound('catch');
-  var dur = gift ? giftPlay(gift.id, host, '', true) : 0;
-  setTimeout(function () { sayText(d.name + '님, ' + (gift ? gift.name + ' 선물' : '분필 ' + d.amount + '개') + ' 후원. ' + (d.msg || '')); }, 500);
+  var dur = gift ? giftPlay(gift.id, host, '', true, d.amount) : d.media ? (d.media === 'video' ? 11000 : 8000) : 0;
+  if (!gift) giftCelebrate(host, d.amount, Math.max(5200, dur));
+  if (d.media && !d.mediaData && d.id) DBget(roomKey('donmedia_' + d.id)).then(function (m) { var box = document.getElementById('da-media'); if (box && m && m.data) box.innerHTML = donateMediaTag(m.type, m.data); });
+  setTimeout(function () { sayText(d.name + '님, 분필 ' + d.amount + '개 후원. ' + (d.msg || '')); }, 500);
   setTimeout(function () { el.classList.remove('show'); setTimeout(donateNext, 400); }, Math.max(5200, dur));
 }
 
 /* 방 채팅을 지켜보다가 새 후원이 오면 알림 + (나한테 온 거면) 분필 받기 */
 var DON_WATCH = { joinedAt: 0 };
+function donateMediaTag(type, data) { return type === 'video' ? '<video src="' + data + '" autoplay playsinline></video>' : '<img src="' + data + '" alt="">'; }
 function donateCheck(messages) {
   if (!messages || !messages.length) return;
   var w = walletLoad(), changed = false;
@@ -202,11 +267,12 @@ function donateCheck(messages) {
     w.got[m.id] = Date.now(); changed = true;
     if (m.don.to === myPlayerId && m.pid !== myPlayerId) {
       var got = donateNet(m.don.amount);          /* 수수료 10%를 떼고 받아요 */
-      w.coins += got;
+      if ((window.CLOUD && CLOUD.on && CLOUD.user)) setTimeout(cloudRefreshProfile, 1500);   /* 서버가 이미 넣어 줬어요 */
+      else w.coins += got;
       if (got > 0) setTimeout(function () { coinToast('💸 후원 받음 +' + got + ' 🖍️ (수수료 10% 빼고)'); }, 5600);
     }
     /* 방에 들어오기 전에 있던 옛날 후원은 알림 없이 기록만 */
-    if (m.ts > DON_WATCH.joinedAt - 5000 && Date.now() - m.ts < 60000) donateAlert({ name: m.name, toName: m.don.toName, amount: m.don.amount, msg: m.don.msg, gift: m.don.gift });
+    if (m.ts > DON_WATCH.joinedAt - 5000 && Date.now() - m.ts < 60000) donateAlert({ id: m.id, name: m.name, toName: m.don.toName, amount: m.don.amount, msg: m.don.msg, gift: m.don.gift, media: m.don.media });
   });
   if (changed) walletSave(w);
 }
@@ -242,7 +308,7 @@ function lcRender(el, msgs, force) {
     if (m.deleted) return '';
     var body = m.type === 'file' ? '📎 ' + esc(m.fileName || '파일') : esc(m.text || '');
     if (m.to) body = '<i class="lc-wh">🤫 ' + (m.pid === myPlayerId ? esc(m.toName || '') + '님에게' : '귓속말') + '</i> ' + body;
-    if (m.don) { var dg = (typeof giftById === 'function' && m.don.gift) ? giftById(m.don.gift) : null; return '<div class="lc-m don"><b>' + esc(m.name) + '</b> → ' + esc(m.don.toName) + ' ' + (dg ? '🎁' + esc(dg.name) + ' ' : '') + CHALK_IMG + m.don.amount + (m.don.msg ? '<br>“' + esc(m.don.msg) + '”' : '') + '</div>'; }
+    if (m.don) { var dg = (typeof giftById === 'function' && m.don.gift) ? giftById(m.don.gift) : null; return '<div class="lc-m don"><b>' + esc(m.name) + '</b> → ' + esc(m.don.toName) + ' ' + (m.don.media ? (m.don.media === 'video' ? '🎬 ' : '📷 ') : dg ? '🎁 ' : '') + CHALK_IMG + m.don.amount + (m.don.msg ? '<br>“' + esc(m.don.msg) + '”' : '') + '</div>'; }
     return '<div class="lc-m' + (m.pid === myPlayerId ? ' me' : '') + '"><b>' + esc(m.name || '?') + '</b> ' + body + '</div>';
   }).join('') || '<div class="lc-empty">채팅이 여기 실시간으로 올라와요</div>';
   if (stick || force) list.scrollTop = list.scrollHeight;
@@ -274,8 +340,10 @@ function lcDonate(el, msg) {
   if (!(amt > 0)) { coinToast('후원할 분필을 골라요'); return; }
   if (amt > walletCoins()) { coinToast('분필이 모자라요 😢 (게임에서 이기면 받아요)'); return; }
   msg = String(msg || '').slice(0, 60);
-  walletAdd(-amt);
-  var id = chatNewId(), w = walletLoad(); w.got[id] = Date.now(); walletSave(w);
+  var id = chatNewId();
+  donatePay(to, amt, id, { gift: gift ? gift.id : '' }).then(function (paid) {
+  if (!paid) return;
+  var w = walletLoad(); w.got[id] = Date.now(); walletSave(w);
   chatPushMessage(groupChatKey(), {
     id: id, pid: myPlayerId, name: me.name, ts: Date.now(),
     text: donateText(toName, amt, gift, msg),
@@ -284,6 +352,7 @@ function lcDonate(el, msg) {
   donateAlert({ name: me.name, toName: toName, amount: amt, msg: msg, gift: gift ? gift.id : '' });
   el.querySelector('.lc-input').value = ''; el.querySelector('.lc-amt-custom').value = '';
   lcSetDon(el, false);
+  });
 }
 function lcBuild(mode, inPip) {
   var el = document.createElement('div');
@@ -298,6 +367,7 @@ function lcBuild(mode, inPip) {
   el.querySelector('.lc-don').onclick = function () { lcSetDon(el, !el._don); };
   if (mode === 'share') el.querySelector('.lc-don').style.display = 'none';   /* 공유하는 사람은 후원을 받아요 */
   el.querySelectorAll('.lc-amt').forEach(function (b) { b.onclick = function () { el.querySelectorAll('.lc-amt').forEach(function (x) { x.classList.toggle('on', x === b); }); el.querySelector('.lc-amt-custom').value = ''; }; });
+  el.querySelectorAll('.gift-tab').forEach(function (t) { t.onclick = function () { if (t.ownerDocument !== document) giftTabClick(t); }; });
   el.querySelector('.lc-amt-custom').addEventListener('input', function () { el.querySelectorAll('.lc-amt').forEach(function (x) { x.classList.remove('on'); }); });
   el.querySelector('.lc-amt-custom').addEventListener('keydown', function (e) { e.stopPropagation(); });
   el.querySelector('.lc-pop').onclick = function () { if (inPip) lcPopIn(); else lcPopOut(); };

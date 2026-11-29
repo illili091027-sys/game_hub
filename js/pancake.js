@@ -4,7 +4,7 @@
    순서: 불 켜기 → 그리기 → 선 굽기 → 붓기 → 거품 보고 뒤집기 → 뒷면 굽기 → 이름 붙이기 → 사진 저장
    지난 작품은 이 기기(localStorage 'gamehub_pancake')에만 저장돼요. */
 
-var PC_S = 520, PC_CX = 260, PC_CY = 260, PC_PAN = 222;   /* 캔버스 크기 · 팬 중심/반지름 */
+var PC_S = 520, PC_CX = 260, PC_CY = 260, PC_PAN = 240;   /* 캔버스 크기 · 팬 중심/반지름 */
 var PC = null, PC_RAF = null, PC_SAVE_KEY = 'gamehub_pancake';
 var PC_HEAT = [{ n: '끔', t: 0 }, { n: '약', t: 0.55 }, { n: '강', t: 1 }];
 
@@ -49,7 +49,7 @@ function startPancakeGame() {
         '<div class="pc-tools"><button class="btn btn-ghost" onclick="pcToggleHelp()">📖 굽는 법</button><button class="btn btn-ghost" id="pc-shake" onclick="pcToggleShake()">📱 흔들어 뒤집기</button><button class="btn btn-ghost" onclick="pcRestart()">↺ 처음부터</button></div>' +
         '<div class="pc-help" id="pc-help" style="display:none">' +
           '<ol><li>🔥 불을 켜요 (약불 추천)</li><li>✏️ 팬 위를 따라 그리면 가는 반죽 선이 나와요</li><li>⏳ 선이 노릇하게 갈색이 될 때까지 기다려요 (막대가 다 차면 신호)</li>' +
-          '<li>🫗 붓기를 누르고 꾹 누른 채 움직여 그림을 다 덮어요</li><li>🫧 거품이 올라와 톡톡 터지고, 가장자리가 마르면</li><li>🔄 뒤집어요! (폰은 흔들어도 돼요)</li><li>✅ 뒷면을 조금 굽고 완성 → 이름을 붙여요</li></ol>' +
+          '<li>🫗 붓기를 누르고 꾹 누른 채 움직여 그림을 다 덮어요</li><li>🫧 가장자리가 노릇하게 마르고, 가장자리가 마르면</li><li>🔄 뒤집어요! (폰은 흔들어도 돼요)</li><li>✅ 뒷면을 조금 굽고 완성 → 이름을 붙여요</li></ol>' +
           '<p><b>이럴 땐?</b> 그림이 흐려요 → 선을 더 오래 구운 뒤 부어요 · 너무 일찍 뒤집으면 반죽이 흘러요 · 연기가 나면 불을 줄이거나 꺼요 · 그림은 뒤집히니까 글씨는 좌우가 바뀌어요!</p></div>' +
         '<div class="pc-gal-t">🖼 지난 작품 <small>(이 기기에만 저장)</small></div><div class="pc-gal" id="pc-gal"></div>' +
       '</div>' +
@@ -99,7 +99,7 @@ function pcSetupInput(cv) {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     var p = pt(e); if (!inPan(p, 6)) return;
     if (PC.phase === 'draw') { PC.cur = { pts: [p], cook: 0 }; PC.strokes.push(PC.cur); }
-    else if (PC.phase === 'pour') { PC.held = { x: p.x, y: p.y }; pcAddBlob(p, 10); }
+    else if (PC.phase === 'pour') { PC.held = { x: p.x, y: p.y }; pcAddBlob(p, 34); }
   });
   cv.addEventListener('pointermove', function (e) {
     if (!PC) return;
@@ -107,7 +107,7 @@ function pcSetupInput(cv) {
     if (PC.cur) { var l = PC.cur.pts[PC.cur.pts.length - 1]; if (Math.hypot(p.x - l.x, p.y - l.y) > 3 && inPan(p, 6)) PC.cur.pts.push(p); }
     else if (PC.held) {
       var b = PC.blobs[PC.blobs.length - 1];
-      if (Math.hypot(p.x - b.x, p.y - b.y) > Math.max(8, b.r * 0.45)) pcAddBlob(p, Math.max(14, b.r * 0.85));
+      if (Math.hypot(p.x - b.x, p.y - b.y) > Math.max(10, b.r * 0.4)) pcAddBlob(p, Math.max(40, b.r * 0.9));
       PC.held.x = p.x; PC.held.y = p.y;
     }
   });
@@ -118,7 +118,7 @@ function pcAddBlob(p, r) {
   var d = Math.hypot(p.x - PC_CX, p.y - PC_CY), lim = PC_PAN - 10 - r;
   var x = p.x, y = p.y; if (d > lim && d > 0) { x = PC_CX + (p.x - PC_CX) / d * Math.max(0, lim); y = PC_CY + (p.y - PC_CY) / d * Math.max(0, lim); }
   var b = { x: x, y: y, r: r }; PC.blobs.push(b);
-  for (var i = 0; i < (Math.random() < 0.5 ? 1 : 0); i++) {     /* 표면 거품: 몇 개만 반짝 올라왔다가 톡 사라져요 */
+  for (var i = 0; i < 0; i++) {     /* 거품은 그리지 않아요 (징그럽다는 의견) — 익은 정도는 가장자리 색으로 보여요 */
     var a = Math.random() * 6.283, rr = Math.random() * r * 0.8, t0 = 0.22 + Math.random() * 0.25;
     PC.bubbles.push({ b: b, dx: Math.cos(a) * rr, dy: Math.sin(a) * rr, s: 2 + Math.random() * 3.5, t0: t0, t1: t0 + 0.1 + Math.random() * 0.16 });
   }
@@ -139,7 +139,7 @@ function pcTick(dt) {
   if (!PC.flipped) {
     PC.strokes.forEach(function (s) { s.cook += rate * 1.15; if (s.cook > 1.05) burning = true; });
     if (PC.blobs.length) { PC.pourCook += rate; if (PC.pourCook > 1.05) burning = true; }
-    if (PC.held) { var b = PC.blobs[PC.blobs.length - 1]; if (b && b.r < 70) { b.r = Math.min(70, b.r + 46 * dt); } }
+    if (PC.held) { var b = PC.blobs[PC.blobs.length - 1]; if (b && b.r < 125) { b.r = Math.min(125, b.r + 90 * dt); } }   /* 꾹 누르면 넓게 퍼져요 */
   } else if (PC.flipA >= 1 && !PC.done) { PC.back += rate; if (PC.back > 1.05) burning = true; }
   if (PC.flipA > 0 && PC.flipA < 1) PC.flipA = Math.min(1, PC.flipA + dt / 0.9);
   if (burning && PC.T > 0.25 && Math.random() < dt * 14) PC.smoke.push({ x: PC_CX + (Math.random() - 0.5) * 260, y: PC_CY + (Math.random() - 0.5) * 200, a: 0.5, r: 12 + Math.random() * 12 });
@@ -195,7 +195,7 @@ function pcDrawBottom(ctx) {
   PC.strokes.forEach(function (s) {
     if (s.pts.length < 2) { ctx.fillStyle = pcColor(Math.max(s.cook, PC.pourCook)); ctx.beginPath(); ctx.arc(s.pts[0].x, s.pts[0].y, 4, 0, 6.2832); ctx.fill(); return; }
     ctx.beginPath(); s.pts.forEach(function (p, i) { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
-    ctx.strokeStyle = pcColor(Math.max(s.cook, PC.pourCook)); ctx.lineWidth = 8; ctx.stroke();
+    ctx.strokeStyle = pcColor(Math.max(s.cook, PC.pourCook)); ctx.lineWidth = 11; ctx.stroke();
   });
   ctx.filter = 'none';
   /* 굽는 무늬 (작은 점) */
@@ -208,8 +208,7 @@ function pcDrawTop(ctx) {
   PC.strokes.forEach(function (s) {
     ctx.beginPath(); s.pts.forEach(function (p, i) { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
     if (s.pts.length === 1) ctx.lineTo(s.pts[0].x + 0.1, s.pts[0].y);
-    ctx.strokeStyle = pcColor(s.cook); ctx.lineWidth = 7; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2; ctx.stroke();   /* 반죽 윤기 */
+    ctx.strokeStyle = pcColor(s.cook); ctx.lineWidth = 10; ctx.stroke();
   });
   if (!PC.blobs.length) return;
   /* 부은 반죽 윗면: 가장자리가 마를수록 진하고 탁해져요 */
@@ -220,17 +219,6 @@ function pcDrawTop(ctx) {
   var gl = ctx.createRadialGradient(PC_CX - 70, PC_CY - 90, 10, PC_CX, PC_CY, PC_PAN);   /* 생반죽 윤기 → 익으면 사라져요 */
   gl.addColorStop(0, 'rgba(255,255,255,' + (0.45 * (1 - dry)) + ')'); gl.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = gl; ctx.fillRect(0, 0, PC_S, PC_S);
-  PC.strokes.forEach(function (s) {                                      /* 아래 그림이 살짝 비쳐요 */
-    ctx.beginPath(); s.pts.forEach(function (p, i) { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
-    ctx.strokeStyle = 'rgba(160,110,50,' + (0.07 + Math.min(0.1, s.cook * 0.08)) + ')'; ctx.lineWidth = 9; ctx.stroke();
-  });
-  PC.bubbles.forEach(function (q) {
-    var x = q.b.x + q.dx, y = q.b.y + q.dy, c = PC.pourCook;
-    if (c < q.t0) return;
-    ctx.beginPath(); ctx.arc(x, y, q.s, 0, 6.2832);
-    if (c < q.t1) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1; ctx.stroke(); }
-    else { var fade = Math.max(0, 1 - (c - q.t1) / 0.12); if (fade <= 0) return; ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * fade) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, q.s * (1 + (1 - fade)), 0, 6.2832); ctx.stroke(); }   /* 톡! 하고 사라져요 */
-  });
   ctx.restore();
 }
 function pcDrawPan(ctx) {
@@ -299,9 +287,9 @@ function pcHud() {
     var cv = pcCover();
     if (!PC.blobs.length) t = '🫗 꾹 누른 채 움직여서 그림을 다 덮어요';
     else if (PC.pourCook > 1.0) { t = '🔥 타겠어요! 불을 줄이거나 꺼요'; c = '#ef5350'; }
-    else if (PC.pourCook >= 0.5) { t = '🔄 거품이 터지고 가장자리가 말랐어요. 뒤집어요!'; c = '#66bb6a'; }
+    else if (PC.pourCook >= 0.5) { t = '🔄 가장자리가 노릇하게 말랐어요. 뒤집어요!'; c = '#66bb6a'; }
     else if (cv < 0.9 && PC.strokes.length) t = '🫗 그림을 다 덮어요 (' + Math.round(cv * 100) + '%)';
-    else if (PC.pourCook >= 0.3) t = '🫧 거품이 올라와요… 톡톡 터질 때까지 조금만';
+    else if (PC.pourCook >= 0.3) t = '🫧 가장자리가 마르는 중… 조금만 더';
     else t = '⏳ 반죽이 익기를 기다려요';
     v = PC.blobs.length ? Math.min(1, PC.pourCook / 0.5) : cv;
   }
