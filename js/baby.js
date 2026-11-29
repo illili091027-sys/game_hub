@@ -966,6 +966,7 @@ function bbDraw() {
     ctx.fillText(p.text, p.x, y);
     ctx.globalAlpha = 1;
   });
+  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 
 (function bbSetupInput() {

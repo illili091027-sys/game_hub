@@ -84,7 +84,7 @@ function bzStep(b, f) {
   var k;
   for (k = BZ.items.length - 1; k >= 0; k--) {
     var it = BZ.items[k], ix = it.c * BZ_CELL + BZ_CELL / 2, iy = it.row * BZ_CELL + BZ_CELL / 2;
-    if ((b.x - ix) * (b.x - ix) + (b.y - iy) * (b.y - iy) < (BZ_R + 11) * (BZ_R + 11)) { BZ.items.splice(k, 1); BZ.collected++; }
+    if ((b.x - ix) * (b.x - ix) + (b.y - iy) * (b.y - iy) < (BZ_R + 11) * (BZ_R + 11)) { BZ.items.splice(k, 1); BZ.collected++; bzFx(ix, iy, '#6fd49b', 10, 'plus'); }
   }
   /* 벽돌 부딪히기 (한 걸음에 한 개만) */
   for (k = 0; k < BZ.bricks.length; k++) {
@@ -105,7 +105,7 @@ function bzStep(b, f) {
         b.vy = dy > 0 ? Math.abs(b.vy) : -Math.abs(b.vy); b.y = cy + (dy > 0 ? BZ_R : -BZ_R) + (dy > 0 ? 0.01 : -0.01);
       }
       br.hp--; br.hit = 6;
-      if (br.hp <= 0) BZ.bricks.splice(k, 1);
+      if (br.hp <= 0) { BZ.bricks.splice(k, 1); bzFx(br.c * BZ_CELL + BZ_CELL / 2, br.row * BZ_CELL + BZ_CELL / 2, bzBrickColor(br, 0), 16, 'break'); }
       /* 속도가 일정하게 유지되도록 다시 맞춰요 */
       var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
       b.vx = b.vx / sp * BZ_SPEED; b.vy = b.vy / sp * BZ_SPEED;
@@ -204,45 +204,114 @@ function bzAimPoints() {
   return pts;
 }
 
+/* ✨ 그래픽 다듬기: 모양 · 색은 그대로, 입체감 · 빛 · 그림자 · 효과만 더해요 */
+var BZ_FX = [], BZ_BG = null;
+var BZ_FONT = '"LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", sans-serif';
+function bzBrickColor(b, lift) {
+  var t = Math.min(1, b.hp / Math.max(4, BZ.round * 1.6));
+  return 'hsl(' + (32 - 32 * t) + ',85%,' + (64 - 14 * t + (lift || 0)) + '%)';
+}
+function bzFx(x, y, col, n, kind) {
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * 6.283, sp = kind === 'break' ? 2 + Math.random() * 4 : 1 + Math.random() * 2.5;
+    BZ_FX.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === 'break' ? 1.5 : 0), life: 1, col: col, s: kind === 'break' ? 3 + Math.random() * 4 : 2 + Math.random() * 2, sq: kind === 'break' });
+  }
+  if (kind === 'break') BZ_FX.push({ ring: true, x: x, y: y, life: 1, col: col });
+  if (BZ_FX.length > 400) BZ_FX.splice(0, BZ_FX.length - 400);
+}
+function bzRR(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function bzBackground() {
+  if (BZ_BG && BZ_BG.w === BZ_W) return BZ_BG.c;
+  var c = document.createElement('canvas'); c.width = BZ_W; c.height = BZ_H; var x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(0, 0, BZ_W, BZ_H);
+  /* 아주 옅은 칸 무늬 + 가장자리 어둡게 */
+  x.strokeStyle = 'rgba(255,255,255,0.035)'; x.lineWidth = 1;
+  for (var i = 1; i < BZ_W / BZ_CELL; i++) { x.beginPath(); x.moveTo(i * BZ_CELL, 0); x.lineTo(i * BZ_CELL, BZ_FLOOR); x.stroke(); }
+  for (var j = 1; j * BZ_CELL < BZ_FLOOR; j++) { x.beginPath(); x.moveTo(0, j * BZ_CELL); x.lineTo(BZ_W, j * BZ_CELL); x.stroke(); }
+  var v = x.createRadialGradient(BZ_W / 2, BZ_H * 0.45, BZ_W * 0.2, BZ_W / 2, BZ_H * 0.45, BZ_H * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.28)'); x.fillStyle = v; x.fillRect(0, 0, BZ_W, BZ_H);
+  /* 바닥 아래 영역 */
+  var f = x.createLinearGradient(0, BZ_FLOOR, 0, BZ_H); f.addColorStop(0, 'rgba(255,255,255,0.06)'); f.addColorStop(1, 'rgba(0,0,0,0.1)');
+  x.fillStyle = f; x.fillRect(0, BZ_FLOOR, BZ_W, BZ_H - BZ_FLOOR);
+  BZ_BG = { w: BZ_W, c: c }; return c;
+}
+function bzBall(ctx, x, y, glow) {
+  ctx.save();
+  if (glow) { ctx.shadowColor = 'rgba(255,248,220,0.8)'; ctx.shadowBlur = 10; }
+  var g = ctx.createRadialGradient(x - BZ_R * 0.35, y - BZ_R * 0.4, 1, x, y, BZ_R);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#f5f3e7'); g.addColorStop(1, '#cfc9b4');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, BZ_R, 0, 7); ctx.fill();
+  ctx.restore();
+}
 function bzDraw() {
   var ctx = BZ.ctx; if (!ctx) return;
+  var now = Date.now();
   ctx.setTransform(BZ.dpr, 0, 0, BZ.dpr, 0, 0);
   ctx.clearRect(0, 0, BZ_W, BZ_H);
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(0, 0, BZ_W, BZ_H);
-  /* 바닥선 */
-  ctx.strokeStyle = 'rgba(245,243,231,0.5)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0, BZ_FLOOR); ctx.lineTo(BZ_W, BZ_FLOOR); ctx.stroke();
-  /* 벽돌 */
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif';
+  ctx.drawImage(bzBackground(), 0, 0, BZ_W, BZ_H);
+  /* 바닥선: 은은하게 빛나는 선 */
+  ctx.save(); ctx.shadowColor = 'rgba(245,243,231,0.6)'; ctx.shadowBlur = 8;
+  ctx.strokeStyle = 'rgba(245,243,231,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, BZ_FLOOR); ctx.lineTo(BZ_W, BZ_FLOOR); ctx.stroke(); ctx.restore();
+  /* 벽돌: 그림자 → 몸통(위 밝게 · 아래 어둡게) → 윗면 반짝임 → 숫자 */
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   BZ.bricks.forEach(function (b) {
-    var t = Math.min(1, b.hp / Math.max(4, BZ.round * 1.6)), x = b.c * BZ_CELL + 3, y = b.row * BZ_CELL + 3, w = BZ_CELL - 6;
-    ctx.fillStyle = 'hsl(' + (32 - 32 * t) + ',85%,' + (64 - 14 * t + (b.hit > 0 ? 12 : 0)) + '%)';
-    ctx.fillRect(x, y, w, w);
-    ctx.fillStyle = '#fff'; ctx.fillText(b.hp, x + w / 2, y + w / 2 + 1);
+    var x = b.c * BZ_CELL + 3, y = b.row * BZ_CELL + 3, w = BZ_CELL - 6, r = 7, hit = b.hit > 0;
+    var pop = hit ? 1 + b.hit * 0.012 : 1, cx = x + w / 2, cy = y + w / 2;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.translate(-cx, -cy);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; bzRR(ctx, x + 1, y + 4, w, w, r); ctx.fill();
+    var g = ctx.createLinearGradient(0, y, 0, y + w);
+    g.addColorStop(0, bzBrickColor(b, hit ? 18 : 8)); g.addColorStop(1, bzBrickColor(b, hit ? 4 : -8));
+    ctx.fillStyle = g; bzRR(ctx, x, y, w, w, r); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; bzRR(ctx, x + 4, y + 3, w - 8, w * 0.32, 5); ctx.fill();
+    if (hit) { ctx.shadowColor = bzBrickColor(b, 20); ctx.shadowBlur = 14; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; bzRR(ctx, x, y, w, w, r); ctx.stroke(); }
+    ctx.restore();
+    ctx.font = 'bold 20px ' + BZ_FONT;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillText(b.hp, cx + 1, cy + 2);
+    ctx.fillStyle = '#fff'; ctx.fillText(b.hp, cx, cy + 1);
     if (b.hit > 0) b.hit--;
   });
-  /* 아이템 */
+  /* 아이템: 숨 쉬듯 커졌다 작아지는 초록 고리 */
+  var pulse = 1 + Math.sin(now / 240) * 0.1;
   BZ.items.forEach(function (it) {
     var x = it.c * BZ_CELL + BZ_CELL / 2, y = it.row * BZ_CELL + BZ_CELL / 2;
-    ctx.strokeStyle = '#6fd49b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.stroke();
-    ctx.fillStyle = '#6fd49b'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+    ctx.save(); ctx.shadowColor = 'rgba(111,212,155,0.9)'; ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#6fd49b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 11 * pulse, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#6fd49b'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); ctx.restore();
   });
-  /* 조준선 */
+  /* 조준선: 멀어질수록 작고 흐려지는 점 */
   if (BZ.aim && BZ.state === 'aim') {
-    ctx.fillStyle = 'rgba(245,243,231,0.75)';
-    bzAimPoints().forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 2.4, 0, 7); ctx.fill(); });
+    var pts = bzAimPoints();
+    pts.forEach(function (p, i) { var k = 1 - i / (pts.length + 4); ctx.fillStyle = 'rgba(245,243,231,' + (0.85 * k) + ')'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.4 + 1.8 * k, 0, 7); ctx.fill(); });
   }
-  /* 공 */
-  ctx.fillStyle = '#f5f3e7';
+  /* 공: 꼬리 + 빛 */
   var ly = BZ_FLOOR - BZ_R;
-  if (BZ.state === 'aim' || BZ.over) { ctx.beginPath(); ctx.arc(BZ.lx, ly, BZ_R, 0, 7); ctx.fill(); }
+  if (BZ.state === 'aim' || BZ.over) bzBall(ctx, BZ.lx, ly, true);
   else {
     var waiting = BZ.balls - BZ.fired;
-    if (waiting > 0) { ctx.beginPath(); ctx.arc(BZ.lx, ly, BZ_R, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(245,243,231,0.7)'; ctx.font = '12px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.fillText('x' + waiting, BZ.lx, ly - 16); ctx.fillStyle = '#f5f3e7'; }
+    if (waiting > 0) { bzBall(ctx, BZ.lx, ly, true); ctx.fillStyle = 'rgba(245,243,231,0.75)'; ctx.font = '12px ' + BZ_FONT; ctx.fillText('x' + waiting, BZ.lx, ly - 16); }
     var landed = false;
     BZ.flying.forEach(function (b) {
-      if (b.done) { if (!landed && BZ.firstLand !== null) { landed = true; ctx.beginPath(); ctx.arc(BZ.firstLand, ly, BZ_R, 0, 7); ctx.fill(); } return; }
-      ctx.beginPath(); ctx.arc(b.x, b.y, BZ_R, 0, 7); ctx.fill();
+      if (b.done) { if (!landed && BZ.firstLand !== null) { landed = true; bzBall(ctx, BZ.firstLand, ly, true); } return; }
+      if (b.vx !== undefined) {
+        var tl = ctx.createLinearGradient(b.x, b.y, b.x - b.vx * 3, b.y - b.vy * 3);
+        tl.addColorStop(0, 'rgba(245,243,231,0.45)'); tl.addColorStop(1, 'rgba(245,243,231,0)');
+        ctx.strokeStyle = tl; ctx.lineWidth = BZ_R * 1.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 3, b.y - b.vy * 3); ctx.stroke();
+      }
+      bzBall(ctx, b.x, b.y, false);
     });
   }
+  /* 부서지는 조각 · 고리 */
+  for (var i = BZ_FX.length - 1; i >= 0; i--) {
+    var f = BZ_FX[i]; f.life -= f.ring ? 0.05 : 0.03;
+    if (f.life <= 0) { BZ_FX.splice(i, 1); continue; }
+    ctx.globalAlpha = f.life;
+    if (f.ring) { ctx.strokeStyle = f.col; ctx.lineWidth = 3 * f.life; ctx.beginPath(); ctx.arc(f.x, f.y, (1 - f.life) * 34 + 6, 0, 7); ctx.stroke(); }
+    else { f.x += f.vx; f.y += f.vy; f.vy += 0.18; ctx.fillStyle = f.col; if (f.sq) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.life * 6); ctx.fillRect(-f.s / 2, -f.s / 2, f.s, f.s); ctx.restore(); } else { ctx.beginPath(); ctx.arc(f.x, f.y, f.s, 0, 7); ctx.fill(); } }
+    ctx.globalAlpha = 1;
+  }
+  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }

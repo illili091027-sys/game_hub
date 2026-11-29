@@ -26,7 +26,7 @@ function startStorkGame() {
   skResize();
   skReset();
   skShowOverlay('start');
-  skDraw();
+  storkDraw();
 }
 
 function skReset() {
@@ -96,7 +96,7 @@ function skTick(ts) {
     }
   }
   if (SK.flash) { SK.flash.life -= dt; if (SK.flash.life <= 0) SK.flash = null; }
-  skDraw();
+  storkDraw();
   document.getElementById('sk-dist').textContent = Math.floor(SK.dist);
   SK_RAF = requestAnimationFrame(skTick);
 }
@@ -109,7 +109,7 @@ function skGameOver() {
   typeof soloCoin === 'function' && soloCoin(Math.min(30, Math.floor(m / 50)) + (isBest && m >= 100 ? 10 : 0), isBest ? '최고 기록!' : m + 'm');
   if (isBest) SK_BEST = m;
   document.getElementById('sk-best').textContent = SK_BEST;
-  skDraw();
+  storkDraw();
   skShowOverlay('over', m, isBest);
 }
 
@@ -289,12 +289,13 @@ function skDrawBalanceMeter(ctx) {
   ctx.restore();
 }
 
-function skDraw() {
+function storkDraw() {
   if (!SK_CTX) return;
   var ctx = SK_CTX;
   ctx.setTransform(SK_SCALE, 0, 0, SK_SCALE, 0, 0);
   skDrawScenery(ctx);
   skDrawStork(ctx);
+  PL.finish(ctx, 0.8);   /* ✨ */
   if (SK && SK.running) skDrawBalanceMeter(ctx);
 }
 
@@ -325,5 +326,5 @@ function skDraw() {
       skPush(i === 0 ? -1 : 1);
     });
   });
-  window.addEventListener('resize', function () { if (SK_CANVAS && active()) { skResize(); skDraw(); } });
+  window.addEventListener('resize', function () { if (SK_CANVAS && active()) { skResize(); storkDraw(); } });
 })();

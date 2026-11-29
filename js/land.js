@@ -600,6 +600,7 @@ function ldDraw(dt) {
     ctx.fillText(Math.max(0, Math.ceil((LD.deadUntil - now) / 1000)) + '초 뒤 다시 시작', W / 2, H / 2 + 24 * LD_DPR);
   }
   if (now - LD_MM_AT > 300) { LD_MM_AT = now; ldDrawMinimap(); }
+  PL.finish(ctx, 0.6);   /* ✨ */
 }
 
 /* 작은 지도: 칸마다 사각형을 그리지 않고 한 번에 픽셀로 찍어서 렉 없이 */

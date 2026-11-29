@@ -407,6 +407,7 @@ function btDraw() {
     if (si < st) { ctx.fillStyle = '#f6c945'; ctx.fill(); ctx.strokeStyle = '#8a5a1c'; ctx.lineWidth = 2 * dpr; ctx.stroke(); btStar(ctx, cx, cy, R * 0.62, '#fff3b0', '#8a5a1c'); }
     else { ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.strokeStyle = 'rgba(110,60,25,0.7)'; ctx.lineWidth = 2 * dpr; ctx.stroke(); ctx.setLineDash([]); }
   }
+  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 function btStar(ctx, cx, cy, r, fill, edge) {
   ctx.beginPath();

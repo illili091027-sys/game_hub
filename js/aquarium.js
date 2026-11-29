@@ -331,4 +331,5 @@ function aqDrawTank() {
   x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1.5;
   AQ.bubbles.forEach(function (b) { x.beginPath(); x.arc(b.x + Math.sin(b.ph) * 4, b.y, b.r, 0, 6.2832); x.stroke(); });
   if (!AQ.swim.length && !AQ.seaOn) { x.fillStyle = 'rgba(255,255,255,.85)'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('아직 물고기가 없어요. 🎨 첫 물고기를 그려 봐요!', AQ_TW / 2, AQ_TH / 2); }
+  PL.finish(x, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }

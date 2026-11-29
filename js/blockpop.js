@@ -138,6 +138,13 @@ function bpFrame() {
   if (!BP || !document.getElementById('blockpop').classList.contains('active')) return;
   bpDraw();
 }
+function bpRR(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+/* ✨ 판 위 블록: 아래 그림자 + 윗면 반짝임 */
+function bpTileShadowed(ctx, tile, x, y, s) {
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; bpRR(ctx, x + 1, y + 3, s, s, s * 0.14); ctx.fill(); ctx.restore();
+  bpTile(ctx, tile, x, y, s);
+  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.16)'; bpRR(ctx, x + s * 0.12, y + s * 0.08, s * 0.76, s * 0.22, s * 0.08); ctx.fill(); ctx.restore();
+}
 function bpTile(ctx, tile, x, y, s, alpha) {
   ctx.save();
   if (alpha != null) ctx.globalAlpha = alpha;
@@ -165,11 +172,17 @@ function bpDraw() {
   ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = 'bold 12px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'left'; ctx.fillText(BP_STAGE_NAME[bpStage()], 16, 50);
   if (BP.combo > 1) { ctx.fillStyle = '#ff8a80'; ctx.font = 'bold 15px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'right'; ctx.fillText('콤보 ×' + BP.combo, BP_W - 16, 28); }
   /* 판 */
-  ctx.fillStyle = '#1e2752'; ctx.fillRect(BP_BX - 4, BP_BY - 4, BP_C * BP_N + 8, BP_C * BP_N + 8);
+  /* ✨ 판: 둥근 모서리 + 안쪽 그림자 */
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#1e2752'; bpRR(ctx, BP_BX - 6, BP_BY - 6, BP_C * BP_N + 12, BP_C * BP_N + 12, 12); ctx.fill(); ctx.restore();
   for (var y = 0; y < BP_N; y++) for (var x = 0; x < BP_N; x++) {
     var v = BP.board[y * BP_N + x], px = BP_BX + x * BP_C, py = BP_BY + y * BP_C;
-    ctx.fillStyle = '#26306a'; ctx.fillRect(px + 1, py + 1, BP_C - 2, BP_C - 2);
-    if (v >= 0) bpTile(ctx, v, px + 1, py + 1, BP_C - 2);
+    ctx.fillStyle = '#26306a'; bpRR(ctx, px + 1, py + 1, BP_C - 2, BP_C - 2, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(px + 3, py + 1, BP_C - 6, 3);
+  }
+  for (var y3 = 0; y3 < BP_N; y3++) for (var x3 = 0; x3 < BP_N; x3++) {
+    var v3 = BP.board[y3 * BP_N + x3];
+    if (v3 >= 0) bpTileShadowed(ctx, v3, BP_BX + x3 * BP_C + 1, BP_BY + y3 * BP_C + 1, BP_C - 2);
   }
   /* 끌고 있을 때: 놓일 자리 + 지워질 줄 반짝 */
   var d = BP.drag;
@@ -187,6 +200,9 @@ function bpDraw() {
     var px = BP_BX + x * BP_C + (BP_C - s) / 2, py = BP_BY + y * BP_C + (BP_C - s) / 2 - t * 14;
     bpTile(ctx, f.tile, px, py, s, 1 - t);
     ctx.fillStyle = 'rgba(255,255,255,' + (0.6 * (1 - t)) + ')'; ctx.fillRect(px, py, s, s);
+    /* ✨ 반짝이 조각 */
+    var cx0 = BP_BX + x * BP_C + BP_C / 2, cy0 = BP_BY + y * BP_C + BP_C / 2;
+    for (var k = 0; k < 4; k++) { var a = (f.id * 1.7 + k * 1.57), dd = t * 34; ctx.fillStyle = 'rgba(255,240,180,' + (1 - t) + ')'; ctx.beginPath(); ctx.arc(cx0 + Math.cos(a) * dd, cy0 + Math.sin(a) * dd - t * 10, 3 * (1 - t) + 1, 0, 7); ctx.fill(); }
     return true;
   });
   /* 아래 블록 3개 */
@@ -199,7 +215,8 @@ function bpDraw() {
     p.cells.forEach(function (c) { bpTile(ctx, p.tile, ox + c[0] * cs, oy + c[1] * cs, cs - 1, can ? 1 : 0.3); });
   }
   /* 끌고 있는 블록 (판 칸 크기로) */
-  if (d) d.p.cells.forEach(function (c) { bpTile(ctx, d.p.tile, d.x + c[0] * BP_C, d.y + c[1] * BP_C, BP_C - 2); });
+  if (d) { ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; d.p.cells.forEach(function (c) { bpRR(ctx, d.x + c[0] * BP_C + 6, d.y + c[1] * BP_C + 10, BP_C - 2, BP_C - 2, 6); ctx.fill(); }); ctx.restore();
+    d.p.cells.forEach(function (c) { bpTile(ctx, d.p.tile, d.x + c[0] * BP_C, d.y + c[1] * BP_C, BP_C - 2); }); }
   /* 점수 글씨 */
   BP.pops = BP.pops.filter(function (q) {
     var t = (now - q.at) / 1100; if (t >= 1) return false;
@@ -210,6 +227,7 @@ function bpDraw() {
     ctx.globalAlpha = 1;
     return true;
   });
+  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 function bpSize(cells) { var w = 0, h = 0; cells.forEach(function (c) { w = Math.max(w, c[0] + 1); h = Math.max(h, c[1] + 1); }); return { w: w, h: h }; }
 

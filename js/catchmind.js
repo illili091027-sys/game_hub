@@ -188,9 +188,14 @@ function cmHostBeginDraw(st, word) {
 
 /* ---- 모두: 상태 받기 ---- */
 function cmPoll() {
+  var seq = cmPoll.seq = (cmPoll.seq || 0) + 1;
   DBget(cmKey()).then(function (st) {
     if (!st || !st.order) return;
+    /* 늦게 도착한 옛날 응답은 버려요 (지난 차례로 되돌아가서 그림이 다시 그려지는 걸 막아요) */
+    if (seq < (cmPoll.applied || 0)) return;
     var prev = CM_STATE;
+    if (prev && prev.gameId === st.gameId && st.turn < prev.turn) return;
+    cmPoll.applied = seq;
     CM_STATE = st;
     if (!prev || prev.turnId !== st.turnId) cmNewTurn(st);
     /* 새로 맞힌 사람 소리 */
@@ -205,7 +210,9 @@ function cmPoll() {
 function cmNewTurn(st) {
   CM_MY_GUESS = { turnId: st.turnId, list: [] };
   CM_OPS = []; CM_REV = 0; CM_DIRTY = false;
+  if (CM_PAD) CM_PAD.cur = null;   /* 차례가 넘어갈 때 그리던 선이 이어지지 않게 */
   CM_VIEW = { turnId: null, rev: -1, op: 0, pt: 0 };
+  cmDrawSync.gen = (cmDrawSync.gen || 0) + 1;   /* 이전 차례에 보낸 그림 요청 응답은 무시 */
   cmPadClear(true);
   document.getElementById('cm-guess').value = '';
   document.getElementById('cm-feed').innerHTML = '';
@@ -328,6 +335,7 @@ function cmShowResult(st, isHost) {
 function cmPublishDraw() {
   var st = CM_STATE;
   if (!st || st.drawer !== myPlayerId || CM_PUB_BUSY) return;
+  if (st.phase === 'choose') { CM_DIRTY = false; return; }
   if (Date.now() - CM_LAST_PUB < 200) return;
   CM_DIRTY = false; CM_PUB_BUSY = true; CM_LAST_PUB = Date.now();
   DBset(cmDrawKey(), { turnId: st.turnId, rev: CM_REV, ops: CM_OPS }).then(function () { CM_PUB_BUSY = false; }, function () { CM_PUB_BUSY = false; CM_DIRTY = true; });
@@ -337,9 +345,11 @@ function cmDrawSync() {
   if (!st || st.drawer === myPlayerId || cmDrawSync.busy) return;
   if (!document.getElementById('catch').classList.contains('active')) return;
   cmDrawSync.busy = true;
+  var gen = cmDrawSync.gen || 0;
   DBget(cmDrawKey()).then(function (d) {
     cmDrawSync.busy = false;
-    if (!d || !CM_STATE || d.turnId !== CM_STATE.turnId) return;
+    if (gen !== (cmDrawSync.gen || 0)) return;
+    if (!d || !CM_STATE || d.turnId !== CM_STATE.turnId || CM_STATE.drawer === myPlayerId) return;
     var ops = d.ops || [];
     /* 되돌리기/다 지우기를 했으면(rev 바뀜) 처음부터 다시, 아니면 새로 그린 부분만 이어서 */
     if (CM_VIEW.turnId !== d.turnId || CM_VIEW.rev !== d.rev || ops.length < CM_VIEW.op) {
@@ -415,6 +425,7 @@ function cmSetupPad() {
   cv.addEventListener('pointermove', function (e) {
     var o = CM_PAD.cur;
     if (!o) return;
+    if (!canDraw()) { CM_PAD.cur = null; return; }
     var p = pos(e), n = o.p.length;
     if (Math.abs(p[0] - o.p[n - 2]) + Math.abs(p[1] - o.p[n - 1]) < 2) return;
     o.p.push(p[0], p[1]);

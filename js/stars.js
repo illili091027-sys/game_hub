@@ -236,4 +236,5 @@ function skDraw() {
     c.globalAlpha = 1; skStar(null, c, x, y, 3, r.w.c, 1.4);
   });
 
+  PL.finish(c, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }

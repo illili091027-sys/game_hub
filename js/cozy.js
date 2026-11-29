@@ -308,6 +308,7 @@ function cnDraw(c, t) {
   CZ.flies.forEach(function (f) { var e = f.k, x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 120; cnSpr(c, 'snacks.png', CN_SNACK_ATLAS[f.sn.k], x, y + 20, 40); });
   CZ.yum.forEach(function (q) { c.globalAlpha = Math.min(1, q.a); cnSpr(c, 'snacks.png', CN_SNACK_ATLAS[q.sn.k], q.x - 30, q.y + 6, 30); czText(c, '냠냠!', q.x + 10, q.y - 6, 15, '#fff', '#e65100'); }); c.globalAlpha = 1;
   CZ.hearts.forEach(function (h) { c.globalAlpha = Math.max(0, h.a); czText(c, '💗', h.x, h.y, h.s, '#e91e63'); }); c.globalAlpha = 1;
+  PL.finish(c, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 
 /* =====================================================================
@@ -409,6 +410,7 @@ function hmDraw(c, t) {
   hmHam(c, h.x, hy, t, st, face);
   if (h.st === 'sleep') { czText(c, 'z', h.x + 40, 390 - (t * 10) % 30, 18, '#5c6bc0', '#fff'); czText(c, 'Z', h.x + 55, 370 - (t * 10 + 15) % 30, 22, '#5c6bc0', '#fff'); }
   CZ.pops.forEach(function (p) { c.globalAlpha = Math.min(1, p.a); czText(c, p.t, p.x, p.y, 22, '#e65100', '#fff'); }); c.globalAlpha = 1;
+  PL.finish(c, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 
 /* =====================================================================
@@ -504,4 +506,5 @@ function dwDraw(c, t) {
   CZ.trees.forEach(function (tr, k) { c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.arc(tr[0] + 10, tr[1] + 12, 62, 0, 6.2832); c.fill(); c.fillStyle = S.rain ? '#3e6b34' : '#4caf50'; c.beginPath(); c.arc(tr[0], tr[1], 60, 0, 6.2832); c.fill(); c.fillStyle = S.rain ? '#4f7f42' : '#66bb6a'; c.beginPath(); c.arc(tr[0] - 16, tr[1] - 14, 34 + Math.sin(t + k) * 2, 0, 6.2832); c.fill(); });
   /* 비 */
   if (S.rain) { c.fillStyle = 'rgba(40,60,90,.18)'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(220,235,255,.55)'; c.lineWidth = 1.4; CZ.rain.forEach(function (r) { c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x - 4, r.y + 16); c.stroke(); }); }
+  PL.finish(c, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }

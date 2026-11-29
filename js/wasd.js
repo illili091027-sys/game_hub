@@ -385,6 +385,7 @@ function wdDraw(dt) {
   }
   wdRenderTimer(st);
   wdRenderKeyFlash(st);
+  PL.finish(ctx, 0.6);   /* ✨ */
 }
 
 function wdDrawChar(ctx, row, dir, cx, cy, size, dead) {
