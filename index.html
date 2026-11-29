@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hi+Melody&family=Gaegu:wght@400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/theme.css" />
+<link rel="stylesheet" href="css/lowpoly.css">
 <script>if(document.fonts)document.fonts.load("20px LeeSeoyun");</script>
 <script>
 // css/style.css나 데이터/게임 스크립트 파일을 못 찾을 때(예: 압축을 통째로 풀지 않고 zip 안에서 바로 index.html만 열었을 때)
@@ -206,13 +207,6 @@ window.addEventListener('load', function () {
         <div class="game-desc" id="desc-wheelrace">내가 그린 바퀴로 달려요! 모양과 크기에 따라 주행이 달라지는 물리 레이싱. 친구들과 기록으로 겨뤄요.</div>
       </button>
       <!-- 혼자하기 전용 -->
-      <button class="game-card" id="card-pancake" onclick="cardClicked('pancake')">
-        <div class="game-card-top">
-          <div class="game-icon">🥞</div>
-          <div class="game-name">그림 팬케이크</div>
-        </div>
-        <div class="game-desc" id="desc-pancake">반죽으로 그림을 그리고, 노릇해지면 반죽을 부어 덮고, 거품이 터지면 휙 뒤집어요! 내 그림이 새겨진 팬케이크 완성.</div>
-      </button>
       <button class="game-card" id="card-wordsearch" onclick="cardClicked('wordsearch')">
         <div class="game-card-top">
           <div class="game-icon">1</div>
@@ -1196,17 +1190,6 @@ window.addEventListener('load', function () {
   </div>
 </div>
 
-<div id="pancake" class="view">
-  <div class="wrap pc-wrap">
-    <div class="topbar">
-      <button class="back-btn" onclick="goHome()">← 홈으로</button>
-      <span class="room-pill" id="pc-room-pill">혼자 하기</span>
-    </div>
-    <h2 class="game-heading">🥞 그림 팬케이크</h2>
-    <div id="pc-root"></div>
-  </div>
-</div>
-
 <div id="aquarium" class="view">
   <div class="wrap aq-wrap">
     <div class="topbar">
@@ -1576,6 +1559,7 @@ window.addEventListener('load', function () {
 
 <!-- 게임 로직 파일: 공용 코드(core.js)를 먼저 불러온 뒤 각 게임 코드를 불러옵니다 -->
 <script src="data/sounds.js"></script>
+<script src="js/lowpoly.js"></script>
 <script src="js/core.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/charpick.js"></script>
@@ -1619,7 +1603,6 @@ window.addEventListener('load', function () {
 <script src="js/ballz.js"></script>
 <script src="js/matter.min.js"></script>
 <script src="js/wheelrace.js"></script>
-<script src="js/pancake.js"></script>
 <script src="js/aquarium.js"></script>
 <script src="js/stars.js"></script>
 <script src="js/cozy.js"></script>

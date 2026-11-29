@@ -1,0 +1,130 @@
+/* 🔺 로우폴리 테마 (theme.css 뒤에 덮어써요)
+   자연스러운 색(숲 초록 · 모래 · 하늘 · 흙)과 각진 면(삼각형 · 육각형)으로 모든 화면을 통일해요.
+   배경 풍경은 js/lowpoly.js 가 그려요. 이 파일과 lowpoly.js 를 빼면 예전 모습으로 돌아가요. */
+:root {
+  --lp-forest: #2f6b4f; --lp-forest2: #3f8462; --lp-forest3: #255840;
+  --lp-sand: #efe6d1; --lp-sand2: #e3d5b5; --lp-sky: #6aa3bf; --lp-clay: #d9774b; --lp-moss: #8db36e;
+  --lp-paper: rgba(255, 253, 247, 0.9);
+  --lp-line: rgba(47, 82, 62, 0.14);
+  --lp-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 2px 4px rgba(35,60,45,.06), 0 12px 28px rgba(35,60,45,.12);
+  --board: #f2efe6; --boardDeep: #fffdf7; --boardLine: var(--lp-line);
+  --chalk: #23302a; --chalkDim: #7c857c; --ink: #23302a; --card: var(--lp-paper); --soft: #ebe6d8;
+  --yellow: var(--lp-forest); --sky: var(--lp-sky); --coral: var(--lp-clay); --leaf: var(--lp-moss); --lilac: #8e86a8;
+  --shadow: var(--lp-shadow);
+  /* 각진 모서리 (육각 알약 · 깎은 사각형) */
+  --lp-hexpill: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+  --lp-cut: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  --lp-gem: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+/* ---------- 배경 풍경 ---------- */
+body { background: #e6ece0; color: var(--ink); }
+#lp-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #dfe9e2 var(--lp-bg, none) center / cover no-repeat; }
+.acc-gate { background: #dfe9e2 var(--lp-bg, none) center / cover no-repeat; }
+::selection { background: rgba(47,107,79,.22); }
+
+/* ---------- 제목 ---------- */
+.home-title, .game-heading { color: var(--lp-forest3); text-shadow: 0 2px 0 rgba(255,255,255,.75), 0 6px 18px rgba(255,255,255,.6); }
+.acc-gate-card h1 { color: var(--lp-forest3); text-shadow: 0 2px 0 rgba(255,255,255,.8); }
+
+/* ---------- 면(판) 공통: 종이 같은 반투명 + 모서리에 각진 빛 ---------- */
+.board-box, .lobby-panel, .rules-box, .acc-form, .pf-sec, .att-box, #att-box, .acc-menu, .donate-card, .acc-admin-card, .chat-panel, .lc-box {
+  background-color: var(--lp-paper);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.65) 0 18%, rgba(255,255,255,0) 18%), linear-gradient(315deg, rgba(47,107,79,.07) 0 12%, rgba(47,107,79,0) 12%);
+  border: 1px solid var(--lp-line); border-radius: 16px; box-shadow: var(--lp-shadow);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+
+/* ---------- 게임 카드 · 모드 버튼 · 난이도 버튼 ---------- */
+.game-card, .game-card:nth-child(n), .mode-btn, .diff-btn {
+  --lp-h: 150;
+  border-radius: 16px !important; border: 1px solid var(--lp-line) !important;
+  background-color: var(--lp-paper) !important;
+  background-image:
+    linear-gradient(140deg, rgba(255,255,255,.9) 0 22%, rgba(255,255,255,0) 22%),
+    linear-gradient(320deg, hsla(var(--lp-h), 38%, 45%, .13) 0 14%, hsla(var(--lp-h), 38%, 45%, .06) 14% 26%, hsla(var(--lp-h), 38%, 45%, 0) 26%) !important;
+  box-shadow: var(--lp-shadow) !important; color: var(--ink);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: transform .18s cubic-bezier(.2,1.2,.4,1), box-shadow .18s !important;
+}
+.game-card:hover, .mode-btn:hover, .diff-btn:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 4px 8px rgba(35,60,45,.08), 0 18px 34px hsla(var(--lp-h), 40%, 30%, .2) !important;
+  border-color: hsla(var(--lp-h), 40%, 40%, .35) !important;
+}
+/* 아이콘: 각진 보석 (카드마다 다른 자연색) */
+.game-card .game-icon, .diff-lv {
+  border: none !important; border-radius: 0 !important; clip-path: var(--lp-gem);
+  background: linear-gradient(120deg, hsl(var(--lp-h), 34%, 64%) 0 34%, hsl(var(--lp-h), 32%, 54%) 34% 52%, hsl(var(--lp-h), 34%, 46%) 52% 76%, hsl(var(--lp-h), 36%, 38%) 76%) !important;
+  color: #fff !important; text-shadow: 0 1px 2px rgba(0,0,0,.25); width: 50px; height: 54px;
+}
+.diff-btn .diff-lv { --lvc: #fff; width: 52px; height: 56px; }
+
+/* ---------- 버튼: 육각 알약 ---------- */
+.btn { border-radius: 0; clip-path: var(--lp-hexpill); padding: 11px 26px; border: none; transition: transform .12s, filter .15s, background .15s; }
+.btn-primary { background: linear-gradient(165deg, var(--lp-forest2) 0 48%, var(--lp-forest) 48% 100%); color: #fff; }
+.btn-primary:hover { background: linear-gradient(165deg, #4a9470 0 48%, var(--lp-forest2) 48% 100%); filter: none; }
+.btn-ghost { background: linear-gradient(165deg, #fffdf6 0 48%, var(--lp-sand) 48% 100%); color: var(--ink); border: none; }
+.btn-ghost:hover { background: linear-gradient(165deg, #fff 0 48%, var(--lp-sand2) 48% 100%); }
+.btn:disabled { filter: grayscale(.6) opacity(.65); }
+/* 작은 원형 · 아이콘 버튼은 그대로 둬요 */
+.btn.btn-icon, .btn.round, .rules-close { clip-path: none; }
+.back-btn { border-radius: 0; clip-path: var(--lp-hexpill); padding: 7px 16px; background: rgba(255,253,247,.75); color: var(--lp-forest3); }
+.back-btn:hover { background: #fff; }
+.room-pill { border-radius: 0; clip-path: var(--lp-hexpill); padding: 5px 16px; background: var(--lp-forest); color: #fff; }
+
+/* ---------- 입력칸 ---------- */
+.id-field input, .acc-form input, .pf-row input, input[type="text"], input[type="number"], input[type="email"], input[type="password"], textarea {
+  border-color: var(--lp-line);
+}
+.id-field input:focus, .acc-form input:focus, .pf-row input:focus { border-color: var(--lp-forest); box-shadow: 0 0 0 3px rgba(47,107,79,.15); outline: none; }
+
+/* ---------- 출석 · 분필 ---------- */
+#att-box, .att-box { border-color: rgba(201,170,90,.35); }
+.coin-pill, .coin-toast { background: var(--lp-paper) !important; border: 1px solid var(--lp-line) !important; box-shadow: var(--lp-shadow); border-radius: 0 !important; clip-path: var(--lp-hexpill); padding-left: 20px !important; padding-right: 20px !important; }
+.acc-chip-btn { background: var(--lp-paper); border-color: var(--lp-line); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* ---------- 설명서 · 팝업 ---------- */
+.rules-overlay { background: rgba(28, 52, 40, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.rules-box { border: 1px solid rgba(255,255,255,.6); background-color: #fffdf7; }
+.rules-title { color: var(--lp-forest3); }
+.rules-text { background: rgba(47,107,79,.06); }
+.rules-page-body li::before { background: var(--lp-forest); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 8px; height: 8px; }
+.rules-page-body b { color: var(--lp-forest); }
+
+/* ---------- 순위 · 로비 ---------- */
+.rank-row-me { background: rgba(141,179,110,.18); }
+.rank-badge { color: var(--lp-forest3); }
+.acc-tabs button.on, .pf-tabs button.on, .acc-atabs button.on { background: var(--lp-forest); border-color: var(--lp-forest); color: #fff; }
+.pf-tabs button, .acc-tabs button { border-radius: 0; clip-path: var(--lp-hexpill); padding-left: 18px; padding-right: 18px; }
+
+/* ---------- 프로필 ---------- */
+.pf-page { background: #e6ece0 var(--lp-bg, none) center / cover fixed no-repeat; }
+.pf-hero.pf-bg-bg_board { background: linear-gradient(135deg, #3f8462 0 30%, #2f6b4f 30% 58%, #285c44 58% 80%, #214d39 80%); }
+.pf-av.pf-initial { background: linear-gradient(120deg, #f6d77a 0 40%, #efc659 40% 70%, #e4b444 70%); }
+
+/* 휴대폰: 각진 모서리를 조금 작게 */
+@media (max-width: 560px) {
+  :root { --lp-hexpill: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); }
+  .game-card .game-icon { width: 44px; height: 48px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .board-box, .lobby-panel, .game-card, .mode-btn, .diff-btn { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: #fffdf7 !important; }
+}
+
+/* 분필 숫자 · 출석 버튼도 같은 색 계열로 */
+.coin-pill, .coin-pill * { color: var(--lp-forest3) !important; font-weight: 800; }
+.att-btn:not(:disabled) { background: linear-gradient(165deg, #f4d77e 0 48%, #e9bf55 48% 100%) !important; border: none !important; border-radius: 0 !important; clip-path: var(--lp-hexpill); box-shadow: none !important; color: #4a3a12 !important; }
+.att-btn:disabled { border-radius: 0 !important; clip-path: var(--lp-hexpill); border: none !important; background: rgba(141,179,110,.22) !important; color: var(--lp-forest3) !important; }
+#att-box .att-dots i.on { background: var(--lp-moss); border-color: var(--lp-moss); color: #fff; }
+
+/* ---------- 게임 화면: 풍경 위에 깨끗한 종이판을 깔아 게임판이 잘 보이게 ---------- */
+.view:not(#home) > .wrap {
+  background-color: rgba(251, 249, 242, .94);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.7) 0 90px, rgba(255,255,255,0) 90px), linear-gradient(315deg, rgba(47,107,79,.06) 0 70px, rgba(47,107,79,0) 70px);
+  border-radius: 22px; box-shadow: 0 2px 6px rgba(35,60,45,.06), 0 24px 60px rgba(35,60,45,.16);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  margin-top: 14px; margin-bottom: 24px;
+}
+.view:not(#home) .topbar { background: transparent !important; }
+@media (max-width: 560px) { .view:not(#home) > .wrap { border-radius: 0; margin-top: 0; margin-bottom: 0; min-height: 100dvh; } }
