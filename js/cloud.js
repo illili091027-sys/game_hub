@@ -13,7 +13,7 @@ var CLOUD = {
   on: false, sb: null, ready: false, user: null, profile: null, inv: [], ach: [], items: [], badges: [], att: null,
   serverBal: null, q: [], qBusy: false, fail: 0, retryT: null, pushT: null, dirty: {}, saving: false, saveFail: false,
   view: 'login', msg: '', msgOk: false, busy: false, recovery: false, pendingEmail: '', chan: null, pollT: null,
-  pfOpen: false, pfTab: 'deco', ledger: null, purchases: null, adminList: null, adminQ: '', applying: false
+  pfOpen: false, pfTab: 'set', ledger: null, purchases: null, adminList: null, adminQ: '', applying: false
 };
 var CLOUD_SKIP = ['gamehub_wallet_v1', 'gamehub_attend', 'gamehub_cloud_q', 'gamehub_cloud_meta', 'gamehub_keep_login', 'gamehub_admin_coin_rev'];
 
@@ -173,7 +173,7 @@ function cloudAccRender() {
     var p = CLOUD.profile;
     h = '<div class="acc-menu-head"><b>' + cloudEsc(p.nickname) + '</b><small>Lv.' + p.level + ' · ' + CHALK_IMG + ' ' + walletCoins() + '</small></div>' +
       '<div class="cl-state">' + cloudStateText() + (CLOUD.saveFail || CLOUD.fail ? ' <button class="acc-btn" onclick="cloudRetry()">다시 시도</button>' : '') + '</div>' +
-      '<button class="acc-menu-item" onclick="pfOpen()">🪪 내 프로필 · 꾸미기</button>' +
+      '<button class="acc-menu-item" onclick="pfOpen()">🪪 내 프로필</button>' +
       '<button class="acc-menu-item" onclick="accAdminOpen(true)">🔧 관리자</button>' +
       '<button class="acc-menu-item" onclick="cloudLogout()">🚪 로그아웃</button>';
   }
@@ -569,10 +569,11 @@ function cloudCharHtml(id, size) {
   }
   return '<span class="pf-emo">🐱</span>';
 }
+/* 프로필 사진이 있으면 사진, 없으면 이름 첫 글자를 동그라미에 보여 줘요 */
 function cloudAvatarHtml(p, cls, size) {
-  var photo = p.avatar_url && !(p.settings && p.settings.show === 'char');
-  return '<span class="pf-av ' + (cls || '') + ' pf-fr-' + cloudEsc(p.frame || 'f_none') + '">' +
-    (photo ? '<img class="pf-photo" src="' + cloudEsc(p.avatar_url) + '" alt="" referrerpolicy="no-referrer">' : cloudCharHtml(p.avatar, size)) + '</span>';
+  if (p && p.avatar_url) return '<span class="pf-av pf-fr-f_none ' + (cls || '') + '"><img class="pf-photo" src="' + cloudEsc(p.avatar_url) + '" alt="" referrerpolicy="no-referrer"></span>';
+  var ch = String((p && p.nickname) || '?').trim().charAt(0) || '?';
+  return '<span class="pf-av pf-fr-f_none pf-initial ' + (cls || '') + '">' + cloudEsc(ch) + '</span>';
 }
 function pfOpen(tab) {
   if (!CLOUD.profile) return;
@@ -597,11 +598,11 @@ function pfTab(t) { CLOUD.pfTab = t; if (t === 'log') pfLoadLog(); if (t === 'ad
 function pfRender() {
   var el = document.getElementById('pf-page'); if (!el || !CLOUD.pfOpen || !CLOUD.profile) return;
   var p = CLOUD.profile, L = cloudLevelInfo(p.xp), t = CLOUD.pfTab;
-  var tabs = [['deco', '🎨 꾸미기'], ['badge', '🏅 배지'], ['log', '🧾 분필 내역'], ['set', '⚙️ 설정']];
+  var tabs = [['set', '✏️ 내 정보'], ['badge', '🏅 배지'], ['log', '🧾 분필 내역']];
   if (p.is_admin) tabs.push(['admin', '👥 회원 관리']);
   var h = '<div class="pf-wrap">' +
     '<div class="pf-top"><button class="back-btn pf-back" onclick="pfClose()">← 게임판으로</button><span class="pf-save cl-state-live">' + cloudStateText() + '</span></div>' +
-    '<div class="pf-hero pf-bg-' + cloudEsc(p.bg) + '">' + cloudAvatarHtml(p, 'pf-av-big', 96) +
+    '<div class="pf-hero pf-bg-bg_board">' + cloudAvatarHtml(p, 'pf-av-big', 96) +
       '<div class="pf-who"><div class="pf-nick">' + cloudEsc(p.nickname) + '</div><div class="pf-mail">' + cloudEsc(p.email || '') + '</div>' +
       '<div class="pf-lv"><b>Lv.' + p.level + '</b><div class="pf-xp"><i style="width:' + L.pct.toFixed(1) + '%"></i></div><small>경험치 ' + L.cur + ' / ' + L.need + '</small></div></div>' +
       '<div class="pf-coins">' + CHALK_IMG + '<b class="coin-balance">' + walletCoins() + '</b><small>분필</small></div>' +
@@ -609,7 +610,7 @@ function pfRender() {
     '</div>' +
     '<div class="pf-tabs">' + tabs.map(function (x) { return '<button class="' + (x[0] === t ? 'on' : '') + '" onclick="pfTab(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>' +
     '<div class="acc-msg cl-msg" id="pf-msg"></div><div class="pf-body">' +
-    (t === 'deco' ? pfDecoHtml() : t === 'badge' ? pfBadgeHtml() : t === 'log' ? pfLogHtml() : t === 'admin' ? pfAdminHtml() : pfSetHtml()) +
+    (t === 'badge' ? pfBadgeHtml() : t === 'log' ? pfLogHtml() : t === 'admin' ? pfAdminHtml() : pfSetHtml()) +
     '</div></div>';
   el.innerHTML = h;
 }
@@ -699,8 +700,9 @@ function pfPhotoDel() { if (confirm('프로필 사진을 지울까요?')) pfUpda
 function pfBadgeHtml() {
   var got = {}; CLOUD.ach.forEach(function (a) { got[a.badge_id] = a.earned_at; });
   if (!CLOUD.badges.length) return '<div class="acc-admin-empty">불러오는 중…</div>';
-  return '<div class="pf-sec"><h3>모은 배지 ' + Object.keys(got).length + ' / ' + CLOUD.badges.length + '</h3><div class="pf-badges">' +
-    CLOUD.badges.map(function (b) {
+  var list = CLOUD.badges.filter(function (b) { return b.id !== 'shop_1' && b.id !== 'shop_5'; });   /* 꾸미기 상점이 없어서 뺐어요 */
+  return '<div class="pf-sec"><h3>모은 배지 ' + list.filter(function (b) { return got[b.id]; }).length + ' / ' + list.length + '</h3><div class="pf-badges">' +
+    list.map(function (b) {
       var on = got[b.id];
       return '<div class="pf-badge' + (on ? ' on' : '') + '"><span class="pf-badge-ic">' + (on ? b.emoji : '🔒') + '</span><b>' + cloudEsc(b.name) + '</b><small>' + cloudEsc(b.descr) + '</small>' +
         (on ? '<i>' + accDay(on) + '</i>' : '') + '</div>';
@@ -730,7 +732,11 @@ function pfLogHtml() {
 /* ⚙️ 설정 */
 function pfSetHtml() {
   var p = CLOUD.profile, google = CLOUD.user && CLOUD.user.app_metadata && CLOUD.user.app_metadata.provider === 'google';
-  return '<div class="pf-sec"><h3>✏️ 닉네임</h3><div class="pf-row"><input id="pf-nick" maxlength="12" value="' + cloudEsc(p.nickname) + '"><button class="btn btn-primary" onclick="pfNick()">바꾸기</button></div></div>' +
+  return '<div class="pf-sec"><h3>📷 프로필 사진</h3><div class="pf-photo-row">' + cloudAvatarHtml(p, 'pf-av-mid') +
+      '<label class="btn btn-ghost">사진 올리기<input type="file" accept="image/*" hidden onchange="pfPhoto(this)"></label>' +
+      (p.avatar_url ? '<button class="btn btn-ghost" onclick="pfPhotoDel()">사진 지우기</button>' : '') +
+      '<span class="acc-hint">가운데를 동그랗게 잘라서 작게 줄여 올려요</span></div></div>' +
+    '<div class="pf-sec"><h3>✏️ 닉네임</h3><div class="pf-row"><input id="pf-nick" maxlength="12" value="' + cloudEsc(p.nickname) + '"><button class="btn btn-primary" onclick="pfNick()">바꾸기</button></div></div>' +
     '<div class="pf-sec"><h3>📧 계정</h3><div class="acc-hint">' + cloudEsc(p.email || '') + (google ? ' · 구글 계정으로 로그인' : '') + ' · 가입 ' + accDay(p.created_at) + '</div>' +
       '<label class="cl-keep"><input type="checkbox"' + (cloudKeep() ? ' checked' : '') + ' onchange="cloudSetKeep(this.checked)"> 로그인 상태 유지 (다음 로그인부터 적용)</label></div>' +
     '<div class="pf-sec"><h3>🔑 비밀번호 바꾸기</h3>' + (google ? '<div class="acc-hint">구글 계정으로 로그인했다면 비밀번호를 정해 두면 이메일로도 로그인할 수 있어요.</div>' : '') +
