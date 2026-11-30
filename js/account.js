@@ -121,6 +121,7 @@ function accRenderState() {
 
 function accServer() {
   if (ACC.server) return ACC.server;
+  try { var sv = localStorage.getItem('gamehub_admin_server'); if (sv && ACC.admin) return accNorm(sv); } catch (e) {}
   return accNorm((typeof loadSavedServerUrl === 'function' ? loadSavedServerUrl() : '') || ACC_DEFAULT_SERVER);
 }
 function accSetMsg(t) { ACC.msg = t; var m = document.getElementById(ACC.admin ? 'acc-admin-msg' : 'acc-msg'); if (m) m.textContent = t; }
@@ -171,6 +172,7 @@ function accRenderAdmin() {
     '<button class="btn btn-ghost" onclick="accAdminOpen(false)">닫기 ✕</button></div>';
   if (!ACC.adminOk) {
     h += '<div class="acc-admin-login"><p>관리자 비밀번호를 치면 관리 화면이 열려요.</p>' +
+      '<input id="acc-adminsrv" type="text" placeholder="서버 주소 (예: https://abc.ngrok-free.dev)" autocomplete="off" value="' + esc(accServer()) + '" />' +
       '<input id="acc-adminkey" type="password" placeholder="관리자 비밀번호" maxlength="64" autocomplete="off" value="' + esc(ACC.adminKey) + '" onkeydown="if(event.key===\'Enter\')accAdminEnter()" />' +
       '<button class="btn btn-primary" onclick="accAdminEnter()">들어가기</button>' +
       '<div class="acc-msg" id="acc-admin-msg">' + esc(ACC.msg) + '</div></div></div>';
@@ -285,6 +287,8 @@ function accAdminOpen(v) {
   accRender();
 }
 function accAdminEnter() {
+  var sv = document.getElementById('acc-adminsrv');
+  if (sv && sv.value.trim()) { try { localStorage.setItem('gamehub_admin_server', accNorm(sv.value.trim())); } catch (e) {} }
   var k = document.getElementById('acc-adminkey');
   var key = k ? k.value : ACC.adminKey;
   if (!key) return accSetMsg('관리자 비밀번호를 써주세요');

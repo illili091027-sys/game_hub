@@ -153,6 +153,7 @@ function cloudFormHtml(closable) {
 function cloudSetKeep(on) { try { localStorage.setItem('gamehub_keep_login', on ? '1' : '0'); } catch (e) {} }
 
 function cloudAccRender() {
+  if (typeof accRenderAdmin === 'function') accRenderAdmin();   /* 🔧 관리자 (자세히) 창도 같이 그려요 */
   var gate = document.getElementById('acc-gate'), gbox = document.getElementById('acc-gate-box'), box = document.getElementById('acc-box');
   var on = accGateOn();
   if (gate) gate.style.display = on ? 'flex' : 'none';
