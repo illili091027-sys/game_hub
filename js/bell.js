@@ -168,25 +168,33 @@ function hbSound(k) {
 
 /* ---- 화면 ---- */
 var HB_COLORS = ['#ef6c57', '#4c8cf0', '#f0a04c', '#4cc38a', '#b14cf0', '#46c4d6'];
-function hbCardHtml(c, big) {
+function hbCardHtml(c, big, cls) {
   if (c == null) return '<div class="hb-card empty' + (big ? ' big' : '') + '"></div>';
   var f = HB_FRUITS[Math.floor(c / 10)], n = c % 10, pos = { 1: [[50, 50]], 2: [[34, 28], [66, 72]], 3: [[30, 24], [50, 50], [70, 76]], 4: [[30, 28], [70, 28], [30, 72], [70, 72]], 5: [[30, 24], [70, 24], [50, 50], [30, 76], [70, 76]] }[n];
-  return '<div class="hb-card' + (big ? ' big' : '') + '">' + pos.map(function (p) { return '<i style="left:' + p[0] + '%;top:' + p[1] + '%">' + HB_SVG[f.k] + '</i>'; }).join('') + '</div>';
+  return '<div class="hb-card' + (big ? ' big' : '') + (cls ? ' ' + cls : '') + '">' + pos.map(function (p) { return '<i style="left:' + p[0] + '%;top:' + p[1] + '%">' + HB_SVG[f.k] + '</i>'; }).join('') + '</div>';
 }
 function hbRender() {
   var st = HB_STATE; if (!st || !document.getElementById('bell').classList.contains('active')) return;
   var me_ = myPlayerId, cur = st.order[st.turn], isHost = hbIsHost();
   var ord = st.order.slice(), mi = ord.indexOf(me_); if (mi > 0) ord = ord.slice(mi).concat(ord.slice(0, mi));
   var N = ord.length;
+  hbRender.last = hbRender.last || {};
   var seats = ord.map(function (pid, j) {
-    var i = st.order.indexOf(pid), ang = Math.PI / 2 + j / N * Math.PI * 2, px = 50 + Math.cos(ang) * 38, py = 50 + Math.sin(ang) * 36;
+    var i = st.order.indexOf(pid), ang = Math.PI / 2 + j / N * Math.PI * 2, px = 50 + Math.cos(ang) * 36, py = 50 + Math.sin(ang) * 31;
     var u = st.up[pid] || [], top = u.length ? u[u.length - 1] : null, out = !!st.out[pid];
+    /* 방금 뒤집힌 카드만 뒤집히는 움직임 (다른 사람 카드는 가만히) */
+    var lk = st.gameId + ':' + pid + ':' + u.length + ':' + top, fresh = hbRender.last[pid] !== undefined && hbRender.last[pid] !== lk && u.length > 0;
+    hbRender.last[pid] = lk;
+    var rot = (ang * 180 / Math.PI) - 90;
+    var under = u.length > 1 ? u.slice(Math.max(0, u.length - 3), u.length - 1).map(function (c, q) { return '<div class="hb-under-card" style="transform:rotate(' + ((q - 1) * 7) + 'deg)"></div>'; }).join('') : '';
+    var deckN = (st.deck[pid] || []).length, deckLayers = Math.min(4, Math.ceil(deckN / 5));
     return '<div class="hb-seat' + (pid === cur && st.phase === 'play' ? ' turn' : '') + (out ? ' out' : '') + (pid === me_ ? ' me' : '') + '" style="left:' + px.toFixed(1) + '%;top:' + py.toFixed(1) + '%">' +
       '<div class="hb-who"><span class="hb-av" style="background:' + HB_COLORS[i % HB_COLORS.length] + '">' + esc((st.names[pid] || '?').slice(0, 1)) + '</span><b>' + esc(st.names[pid] || '?') + (pid === me_ ? ' (나)' : '') + '</b></div>' +
-      '<div class="hb-piles"><div class="hb-deck"><i></i><span>' + (st.deck[pid] || []).length + '</span></div>' + hbCardHtml(top) + (u.length > 1 ? '<em class="hb-under">+' + (u.length - 1) + '</em>' : '') + '</div>' +
+      '<div class="hb-piles" style="transform:rotate(' + rot.toFixed(0) + 'deg)"><div class="hb-deck' + (deckN ? '' : ' none') + '" style="--layers:' + deckLayers + '"><i></i><span>' + deckN + '</span></div><div class="hb-uppile">' + under + hbCardHtml(top, false, fresh ? 'new' : '') + '</div></div>' +
       (out ? '<div class="hb-outtag">탈락</div>' : '') + '</div>';
   }).join('');
-  var se = document.getElementById('hb-seats'); if (se.getAttribute('data-h') !== seats) { se.innerHTML = seats; se.setAttribute('data-h', seats); }
+  var cmp = seats.replace(/ new"/g, '"');
+  var se = document.getElementById('hb-seats'); if (se.getAttribute('data-h') !== cmp) { se.innerHTML = seats; se.setAttribute('data-h', cmp); }
   /* 안내 */
   var myTurn = cur === me_ && st.phase === 'play' && !st.out[me_], tip;
   if (st.phase === 'end') tip = '🏆 ' + esc(st.names[st.winner] || '?') + ' 승리!';

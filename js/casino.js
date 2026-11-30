@@ -1,5 +1,5 @@
 /* 🎰 도박방 (혼자 하기)
-   분필로 홀짝 · 주사위 · 사다리 · 슬롯 · 야바위를 즐겨요.
+   분필로 홀짝 · 주사위 · 사다리 · 슬롯 · 야바위 · 경마를 즐겨요.
    - 걸 분필은 내가 직접 적거나, 옆 버튼으로 더해요 (가진 만큼 얼마든지)
    - 분필 지갑은 livechat.js의 walletLoad / walletSave를 그대로 써요.
    - 슬롯 그림은 data/casino-chars.js (CS_CHARS) */
@@ -10,7 +10,7 @@ var CS_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6
 /* 보여줄 면을 정면으로 돌리는 각도 [x, y] */
 var CS_ORI = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 var CS_LAD = { W: 320, H: 270, xs: [40, 120, 200, 280], y0: 8, y1: 262, rows: 9, faces: [0, 3, 4, 7] };
-var CS = { tab: 'oe', bet: 10, busy: false, live: false, pick: { oe: 'odd', lad: 0 },
+var CS = { tab: 'oe', bet: 10, busy: false, live: false, pick: { oe: 'odd', lad: 0, race: 'w0' },
            timers: [], raf: 0, imgs: null, slotPrev: [0, 1, 2], dice: null, yb: null, lad: null };
 
 function csRand(n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
@@ -30,7 +30,7 @@ function stopCasinoGame() {
 }
 
 function csBuild() {
-  var tabs = [['oe', '🔮 홀짝'], ['dice', '🎲 주사위'], ['lad', '🪜 사다리'], ['slot', '🎰 슬롯'], ['cup', '🥤 야바위']];
+  var tabs = [['oe', '🔮 홀짝'], ['dice', '🎲 주사위'], ['lad', '🪜 사다리'], ['slot', '🎰 슬롯'], ['cup', '🥤 야바위'], ['race', '🏇 경마']];
   var html = '<div class="cs-top"><span>내 분필 ' + CHALK_IMG + ' <b class="coin-balance">0</b></span></div><div class="cs-tabs">';
   tabs.forEach(function (t) { html += '<button class="cs-tab" data-t="' + t[0] + '" onclick="csShowTab(\'' + t[0] + '\')">' + t[1] + '</button>'; });
   html += '</div><div class="cs-bet"><span class="cs-bet-l">걸 분필</span>' +
@@ -164,6 +164,17 @@ function csShowTab(t) {
       '<div class="cs-ybbtns"><button class="btn btn-primary cs-go" onclick="csYabawi(\'normal\')">🥤 보통 (×2)</button>' +
       '<button class="btn btn-primary cs-go cs-go-fast" onclick="csYabawi(\'fast\')">⚡ 초고속 (×3)</button></div>';
     csCupPlace([0, 1, 2], 0);
+  } else if (t === 'race') {
+    var lanes = '', picks = '';
+    CS_HORSES.forEach(function (h, k) {
+      lanes += '<div class="cs-lane"><span class="cs-lno" style="background:' + h.c + '">' + (k + 1) + '</span><div class="cs-runner" id="cs-h' + k + '"><span class="cs-hbody">🐎</span><i style="background:' + h.c + '">' + (k + 1) + '</i></div></div>';
+      picks += '<button data-p="w' + k + '" onclick="csPick(\'w' + k + '\')"><b style="color:' + h.c + '">' + (k + 1) + '번</b> ' + h.n + ' 1등 ×3</button>';
+    });
+    picks += '<button data-p="e01" onclick="csPick(\'e01\')">🎯 1-2번 순서대로 ×10</button><button data-p="e23" onclick="csPick(\'e23\')">🎯 3-4번 순서대로 ×10</button>';
+    g.innerHTML = '<div class="cs-track"><div class="cs-finish"></div>' + lanes + '</div>' +
+      '<div class="cs-picks cs-rpicks" id="cs-picks">' + picks + '</div>' +
+      '<p class="cs-help">1등할 말을 맞히면 ×3! 🎯 쌍승은 두 마리가 1등 · 2등을 <b>순서대로</b> 하면 ×10</p>' +
+      '<button class="btn btn-primary cs-go" onclick="csRace()">🏁 출발!</button>';
   }
   csRefresh();
 }
@@ -400,4 +411,37 @@ function csCup(i) {
     /* 2초 뒤 컵을 다시 내리고 공도 치워요 (끝난 뒤 공이 계속 보이지 않게) */
     csLater(function () { if (CS.yb) return; for (var k = 0; k < 3; k++) { var c = csEl('cs-cup' + k); if (c) c.classList.remove('lift'); } csLater(function () { if (CS.yb) return; for (var k = 0; k < 3; k++) { var c = csEl('cs-cup' + k); if (c) c.classList.remove('has'); } }, 400); }, 2000);
   }, 650);
+}
+
+/* ---------- 🏇 경마 ---------- */
+var CS_HORSES = [{ n: '번개', c: '#e53935' }, { n: '구름', c: '#1e88e5' }, { n: '새싹', c: '#43a047' }, { n: '노을', c: '#fb8c00' }];
+function csRace() {
+  var stake = csStake(); if (!stake) return;
+  var pick = CS.pick.race || 'w0';
+  /* 결과(순서)를 먼저 정하고, 그 순서대로 들어오게 달리기를 연출해요 */
+  var order = [0, 1, 2, 3]; for (var i = 3; i > 0; i--) { var j = csRand(i + 1), t = order[i]; order[i] = order[j]; order[j] = t; }
+  var T = order.map(function () { return 0; }); order.forEach(function (h, r) { T[h] = 5200 + r * 380 + csRand(120); });
+  var wob = [0, 1, 2, 3].map(function () { return [csRand(1000) / 1000 * 6.28, 0.6 + csRand(60) / 100, csRand(1000) / 1000 * 6.28]; });
+  var start = performance.now(), els = [0, 1, 2, 3].map(function (k) { return csEl('cs-h' + k); });
+  els.forEach(function (e) { e.style.left = '0%'; e.classList.add('run'); });
+  CS.busy = true; csRefresh(); csMsg('🏁 출발!!', '');
+  function frame(now) {
+    var el = now - start, done = true;
+    els.forEach(function (e, k) {
+      var f = Math.min(1, el / T[k]);
+      /* 중간엔 앞서거니 뒤서거니 (끝으로 갈수록 정해진 순서로) */
+      var w = Math.sin(f * 9 * wob[k][1] + wob[k][0]) * 0.06 * Math.sin(Math.PI * f) + Math.sin(f * 17 + wob[k][2]) * 0.015 * (1 - f);
+      var x = Math.max(0, Math.min(1, f + w)); e.style.left = (x * 88) + '%';
+      if (f < 1) done = false; else e.classList.remove('run');
+    });
+    if (!done) { CS.raf = requestAnimationFrame(frame); return; }
+    CS.raf = 0; CS.busy = false;
+    var name = function (h) { return (h + 1) + '번 ' + CS_HORSES[h].n; };
+    var res = '🥇 ' + name(order[0]) + ' · 🥈 ' + name(order[1]);
+    var mult = 0;
+    if (pick[0] === 'w') mult = +pick[1] === order[0] ? 3 : 0;
+    else { var a = +pick[1], b = +pick[2]; mult = order[0] === a && order[1] === b ? 10 : 0; }
+    csSettle(stake, mult, res + '! 맞혔어요', res + '… 아쉬워요!');
+  }
+  CS.raf = requestAnimationFrame(frame);
 }

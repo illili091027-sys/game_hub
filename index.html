@@ -169,10 +169,16 @@ window.addEventListener('load', function () {
           <div class="game-name">WASD 대모험</div>
         </div>
       </button>
+      <button class="game-card" id="card-goose" onclick="cardClicked('goose')">
+        <div class="game-card-top">
+          <div class="game-icon">12</div>
+          <div class="game-name">구구덕</div>
+        </div>
+      </button>
       <button class="game-card" id="card-rummi" onclick="cardClicked('rummi')">
         <div class="game-card-top">
           <div class="game-icon">12</div>
-          <div class="game-name">숫자 타일 맞추기</div>
+          <div class="game-name">루미큐브</div>
         </div>
       </button>
       <button class="game-card" id="card-bell" onclick="cardClicked('bell')">
@@ -1063,6 +1069,41 @@ window.addEventListener('load', function () {
   </div>
 </div>
 
+<div id="goose" class="view">
+  <div class="wrap gd-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="gd-room-pill">방</span>
+    </div>
+    <div class="sd-msg over" id="gd-error" style="display:none"></div>
+    <div class="gd-stage">
+      <canvas id="gd-cv"></canvas>
+      <div class="gd-toast" id="gd-toast"></div>
+      <div class="gd-reveal" id="gd-reveal"></div>
+      <div class="gd-splash" id="gd-splash"></div>
+      <div class="gd-hudwrap" id="gd-hudwrap" style="display:none">
+        <div class="gd-top"><div class="gd-role" id="gd-role"></div><div class="gd-pbar"><span>미션</span><div><i id="gd-prog"></i></div></div><div class="gd-roomtag" id="gd-room"></div></div>
+        <div class="gd-tasks" id="gd-tasks"></div>
+        <div class="gd-sab" id="gd-sab" style="display:none"></div>
+        <button class="gd-mapbtn" onclick="gdToggleMap()">🗺️ 지도 <kbd>M</kbd></button>
+        <div class="gd-map" id="gd-map" style="display:none" onclick="gdToggleMap()"><canvas id="gd-mapcv"></canvas><small>내 미션(노란 점) · 고칠 곳(빨간 점) · 누르면 닫혀요</small></div>
+        <div class="gd-btns">
+          <div class="gd-sabbtns" id="gd-sabbtns" style="display:none"><button onclick="gdSab('dark')">⚡ 정전</button><button onclick="gdSab('clock')">⏰ 시계 폭주</button></div>
+          <button class="gd-b" id="gd-b-abl" onclick="gdAbility()">✨<small>능력</small><kbd>F</kbd></button>
+          <button class="gd-b" id="gd-b-rep" onclick="gdReport()">📢<small>신고</small><kbd>R</kbd></button>
+          <button class="gd-b kill" id="gd-b-kill" onclick="gdKill()">🔪<small>처치</small><kbd>Q</kbd></button>
+          <button class="gd-b use" id="gd-b-use" onclick="gdUse()">✋<small>사용</small><kbd>E</kbd></button>
+        </div>
+      </div>
+      <div class="gd-ov" id="gd-lobby" style="display:none"></div>
+      <div class="gd-ov gd-meet" id="gd-meet" style="display:none"><div class="gd-card wide"><div id="gd-meetbox"></div></div></div>
+      <div class="gd-ov" id="gd-eject" style="display:none"></div>
+      <div class="gd-ov" id="gd-end" style="display:none"></div>
+      <div class="gd-task" id="gd-task" style="display:none"></div>
+      <div class="gd-chat"><div class="gd-chatlog" id="gd-chatlog"></div><input id="gd-chatin" maxlength="80" autocomplete="off" placeholder="가까이 있는 사람에게만 보여요 (Enter)"></div>
+    </div>
+  </div>
+</div>
 <div id="bell" class="view">
   <div class="wrap hb-wrap">
     <div class="topbar">
@@ -1076,7 +1117,33 @@ window.addEventListener('load', function () {
       <div class="hb-table">
         <div class="hb-seats" id="hb-seats"></div>
         <div class="hb-banner" id="hb-banner"></div>
-        <button class="hb-bell" id="hb-bell" onclick="hbRing()" aria-label="종 치기"><span class="hb-dome"></span><span class="hb-knob"></span><span class="hb-base"></span></button>
+        <button class="hb-bell hb-bell-svg" id="hb-bell" onclick="hbRing()" aria-label="종 치기"><svg viewBox="0 0 200 180" class="hb-bsvg">
+          <defs>
+            <radialGradient id="hbShadow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+            <linearGradient id="hbBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset=".35" stop-color="#151515"/><stop offset="1" stop-color="#050505"/></linearGradient>
+            <linearGradient id="hbBaseTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2b2b"/><stop offset=".3" stop-color="#5a5a5a"/><stop offset=".55" stop-color="#2a2a2a"/><stop offset="1" stop-color="#111"/></linearGradient>
+            <linearGradient id="hbChrome" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#6f7780"/><stop offset=".12" stop-color="#c9d0d7"/><stop offset=".22" stop-color="#f7f9fb"/><stop offset=".3" stop-color="#9aa3ac"/>
+              <stop offset=".45" stop-color="#4f5760"/><stop offset=".6" stop-color="#b8c0c8"/><stop offset=".72" stop-color="#eef2f5"/><stop offset=".86" stop-color="#7d868f"/><stop offset="1" stop-color="#3e454c"/>
+            </linearGradient>
+            <linearGradient id="hbChromeV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#c58a4a" stop-opacity=".35"/></linearGradient>
+            <linearGradient id="hbRod" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f7780"/><stop offset=".4" stop-color="#f3f6f8"/><stop offset="1" stop-color="#596068"/></linearGradient>
+            <radialGradient id="hbKnob" cx="38%" cy="32%" r="65%"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#cfd5db"/><stop offset=".8" stop-color="#6c747c"/><stop offset="1" stop-color="#3d434a"/></radialGradient>
+          </defs>
+          <ellipse cx="100" cy="160" rx="86" ry="14" fill="url(#hbShadow)"/>
+          <path d="M18 132 Q18 152 100 156 Q182 152 182 132 L182 140 Q182 162 100 166 Q18 162 18 140 Z" fill="url(#hbBase)"/>
+          <ellipse cx="100" cy="132" rx="82" ry="18" fill="url(#hbBaseTop)"/>
+          <ellipse cx="100" cy="131" rx="80" ry="16" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.2"/>
+          <g class="hb-plunger"><rect x="96" y="22" width="8" height="26" rx="3" fill="url(#hbRod)"/><ellipse cx="100" cy="20" rx="15" ry="10" fill="url(#hbKnob)"/><ellipse cx="95" cy="16" rx="5" ry="2.5" fill="#fff" opacity=".85"/></g>
+          <g class="hb-domeg">
+            <path d="M32 130 C32 82 60 46 100 46 C140 46 168 82 168 130 Q100 142 32 130 Z" fill="url(#hbChrome)"/>
+            <path d="M32 130 C32 82 60 46 100 46 C140 46 168 82 168 130 Q100 142 32 130 Z" fill="url(#hbChromeV)"/>
+            <path d="M58 118 C56 90 70 64 92 56" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".75"/>
+            <path d="M136 66 C148 80 154 98 154 116" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".45"/>
+            <ellipse cx="100" cy="130" rx="68" ry="9" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/>
+            <ellipse cx="100" cy="48" rx="10" ry="3" fill="#e9edf0"/>
+          </g>
+        </svg></button>
       </div>
       <div class="hb-center">
         <button class="btn btn-primary hb-flip" id="hb-flip" onclick="hbFlip()">카드 뒤집기 <small>(Enter)</small></button>
@@ -1097,7 +1164,7 @@ window.addEventListener('load', function () {
       <button class="back-btn" onclick="goHome()">← 홈으로</button>
       <span class="room-pill" id="rm-room-pill">방</span>
     </div>
-    <h2 class="game-heading">숫자 타일 맞추기</h2>
+    <h2 class="game-heading">루미큐브</h2>
     <div class="sd-msg over" id="rm-error" style="display:none"></div>
     <div id="rm-main">
       <div class="rm-board">
@@ -1776,6 +1843,7 @@ window.addEventListener('load', function () {
 <script src="js/omok.js"></script>
 <script src="js/bell.js"></script>
 <script src="js/rummi.js"></script>
+<script src="js/goose.js"></script>
 <script src="js/manuals.js"></script>
 <script src="js/channels.js"></script>
 <script src="js/screenshare.js"></script>

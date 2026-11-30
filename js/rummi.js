@@ -1,4 +1,4 @@
-/* ---------------- 🀄 숫자 타일 맞추기 (온라인 2~4명) ----------------
+/* ---------------- 🀄 루미큐브 (온라인 2~4명) ----------------
    1~13 숫자 타일 4색 × 2벌 + 조커 2개 = 106개. 14개씩 받고 시작해요.
    - 세트: 같은 색 연속 숫자 3개 이상(줄) / 같은 숫자 다른 색 3~4개(묶음). 조커는 아무 타일이나 대신해요.
    - 처음 내려놓을 때(등록)는 내 타일만으로 만든 세트의 숫자 합이 30 이상이어야 해요.
@@ -71,7 +71,7 @@ function startRummiGame() {
   RM_STATE = null; RM_MY = { gameId: null, msgs: [], s: 0 }; RM_W = null;
   var n = (roomPlayersList || []).length, err = document.getElementById('rm-error');
   if (n < RM_MIN || n > RM_MAX) {
-    err.style.display = ''; err.textContent = '숫자 타일 맞추기는 ' + RM_MIN + '~' + RM_MAX + '명이 필요해요. 지금 ' + n + '명이에요.';
+    err.style.display = ''; err.textContent = '루미큐브는 ' + RM_MIN + '~' + RM_MAX + '명이 필요해요. 지금 ' + n + '명이에요.';
     document.getElementById('rm-main').style.display = 'none'; return;
   }
   err.style.display = 'none'; document.getElementById('rm-main').style.display = '';
@@ -242,15 +242,48 @@ function rmDrawBtn() {
 function rmToast(t) { var el = document.getElementById('rm-toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 
 /* ---- 화면 ---- */
+/* 💡 낼 수 있는 타일 찾기: 바닥 세트에 붙일 수 있거나, 내 타일끼리 세트(3개+)를 만들 수 있는 것 */
+function rmHints(rack, table) {
+  var can = {}, i, j, k;
+  rack.forEach(function (id) { table.forEach(function (set) { if (rmCheck(set.concat([id])).ok) can[id] = 1; }); });
+  var nj = rack.filter(function (id) { return !rmJ(id); }), jk = rack.filter(rmJ);
+  /* 묶음: 같은 숫자 다른 색 */
+  var byN = {}; nj.forEach(function (id) { var n = rmNum(id); byN[n] = byN[n] || {}; if (byN[n][rmCol(id)] == null) byN[n][rmCol(id)] = id; });
+  Object.keys(byN).forEach(function (n) { var ids = Object.keys(byN[n]).map(function (c) { return byN[n][c]; }); if (ids.length + jk.length >= 3 && ids.length >= 2) { ids.forEach(function (id) { can[id] = 1; }); if (ids.length < 3) jk.forEach(function (id) { can[id] = 1; }); } });
+  /* 줄: 같은 색 연속 (조커 1개까지 빈칸 메우기) */
+  for (var c = 0; c < 4; c++) {
+    var have = {}; nj.forEach(function (id) { if (rmCol(id) === c && have[rmNum(id)] == null) have[rmNum(id)] = id; });
+    for (var a = 1; a <= 11; a++) for (var len = 3; len <= 13 - a + 1; len++) {
+      var miss = 0, ids = []; for (k = a; k < a + len; k++) { if (have[k] != null) ids.push(have[k]); else miss++; }
+      if (ids.length >= 2 && miss <= jk.length) { ids.forEach(function (id) { can[id] = 1; }); for (j = 0; j < miss; j++) can[jk[j]] = 1; }
+      if (miss > jk.length) break;
+    }
+  }
+  return can;
+}
+/* 타일이 움직이는 게 보이게: 바뀌기 전 위치에서 새 위치로 미끄러지듯 (FLIP) */
+function rmSnapPos() { var m = {}; document.querySelectorAll('#rummi .rm-tile[data-id]').forEach(function (el) { var r = el.getBoundingClientRect(); m[el.dataset.id] = { x: r.left, y: r.top }; }); return m; }
+function rmAnimate(before) {
+  if (!before) return;
+  document.querySelectorAll('#rummi .rm-tile[data-id]').forEach(function (el) {
+    var b = before[el.dataset.id]; if (!b) { el.classList.add('pop'); return; }
+    var r = el.getBoundingClientRect(), dx = b.x - r.left, dy = b.y - r.top; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.style.transition = 'none'; el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.08)'; el.style.zIndex = 5;
+    void el.offsetWidth;
+    el.style.transition = 'transform .38s cubic-bezier(.2,.8,.3,1)'; el.style.transform = '';
+    setTimeout(function () { el.style.zIndex = ''; el.style.transition = ''; }, 420);
+  });
+}
 function rmTile(id, opt) {
   opt = opt || {};
-  var cls = 'rm-tile' + (opt.sel ? ' sel' : '') + (opt.fresh ? ' fresh' : '') + (opt.small ? ' small' : '');
+  var cls = 'rm-tile' + (opt.sel ? ' sel' : '') + (opt.fresh ? ' fresh' : '') + (opt.small ? ' small' : '') + (opt.can ? ' can' : '');
   var on = opt.click ? ' onclick="' + opt.click + '"' : '';
-  if (rmJ(id)) return '<span class="' + cls + ' joker"' + on + '><b>☺</b></span>';
-  return '<span class="' + cls + '" style="--tc:' + RM_COLS[rmCol(id)].c + '"' + on + '><b>' + rmNum(id) + '</b></span>';
+  if (rmJ(id)) return '<span class="' + cls + ' joker" data-id="' + id + '"' + on + '><b>☺</b></span>';
+  return '<span class="' + cls + '" data-id="' + id + '" style="--tc:' + RM_COLS[rmCol(id)].c + '"' + on + '><b>' + rmNum(id) + '</b></span>';
 }
 function rmRender(force) {
   var st = RM_STATE; if (!st || !document.getElementById('rummi').classList.contains('active')) return;
+  var before = rmSnapPos();
   var me_ = myPlayerId, cur = st.order[st.turn], mine = rmMyTurn(), w = rmWork();
   /* 위: 사람들 */
   var RMC = ['#ef6c57', '#4c8cf0', '#f0a04c', '#4cc38a'];
@@ -272,8 +305,10 @@ function rmRender(force) {
   var tEl = document.getElementById('rm-table'); if (force || tEl.getAttribute('data-h') !== th) { tEl.innerHTML = th; tEl.setAttribute('data-h', th); }
   /* 내 손 */
   var rack = mine ? w.rack : rmRackSort(st.racks[me_] || [], w ? w.rackMode : 'col');
-  var rh = rack.map(function (id) { return rmTile(id, { sel: id === sel, click: mine ? 'rmSelect(' + id + ',\'rack\')' : '' }); }).join('') || '<span class="rm-empty">타일이 없어요!</span>';
-  var rEl = document.getElementById('rm-rack'); if (force || rEl.getAttribute('data-h') !== rh) { rEl.innerHTML = rh; rEl.setAttribute('data-h', rh); }
+  var hint = mine ? rmHints(rack, tb) : {};
+  var rh = rack.map(function (id) { return rmTile(id, { sel: id === sel, can: mine && hint[id], click: mine ? 'rmSelect(' + id + ',\'rack\')' : '' }); }).join('') || '<span class="rm-empty">타일이 없어요!</span>';
+  var rEl = document.getElementById('rm-rack'), changedAny = false; if (force || rEl.getAttribute('data-h') !== rh) { rEl.innerHTML = rh; rEl.setAttribute('data-h', rh); changedAny = true; }
+  if (changedAny || tEl.getAttribute('data-anim') !== th) { tEl.setAttribute('data-anim', th); rmAnimate(before); }
   /* 안내 · 버튼 */
   var tip = '';
   if (st.phase === 'end') tip = '🏆 ' + esc(st.names[st.winner] || '?') + ' 승리!';
@@ -291,7 +326,7 @@ function rmRender(force) {
     res.style.display = '';
     if (res.getAttribute('data-g') !== String(st.gameId)) {
       res.setAttribute('data-g', st.gameId);
-      if (st.winner && typeof celebrateWin === 'function') celebrateWin('rummi:' + st.gameId, [st.names[st.winner]], '숫자 타일 맞추기 우승!');
+      if (st.winner && typeof celebrateWin === 'function') celebrateWin('rummi:' + st.gameId, [st.names[st.winner]], '루미큐브 우승!');
       var rows = st.order.slice().sort(function (a, b) { return (a === st.winner ? -1 : b === st.winner ? 1 : 0) || rmPen(st.racks[a]) - rmPen(st.racks[b]); });
       renderRankBoard('rm-result-rank', rows.map(function (pid) { return { name: st.names[pid] || '?', isMe: pid === me_, label: pid === st.winner ? '🏆' : '벌점 ' + rmPen(st.racks[pid]) }; }));
     }

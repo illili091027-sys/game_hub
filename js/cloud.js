@@ -174,7 +174,8 @@ function cloudAccRender() {
     h = '<div class="acc-menu-head"><b>' + cloudEsc(p.nickname) + '</b><small>Lv.' + p.level + ' · ' + CHALK_IMG + ' ' + walletCoins() + '</small></div>' +
       '<div class="cl-state">' + cloudStateText() + (CLOUD.saveFail || CLOUD.fail ? ' <button class="acc-btn" onclick="cloudRetry()">다시 시도</button>' : '') + '</div>' +
       '<button class="acc-menu-item" onclick="pfOpen()">🪪 내 프로필</button>' +
-      '<button class="acc-menu-item" onclick="accAdminOpen(true)">🔧 관리자</button>' +
+      (p.is_admin ? '<button class="acc-menu-item" onclick="pfOpen(\'admin\');pfAdminLoad()">🔧 관리자</button>' +
+        '<button class="acc-menu-item" onclick="adminModeSet(' + (!ADMIN_MODE) + ');accRender()">🛠 관리자 모드 ' + (ADMIN_MODE ? '끄기' : '켜기') + '</button>' : '') +
       '<button class="acc-menu-item" onclick="cloudLogout()">🚪 로그아웃</button>';
   }
   box.innerHTML = h;
@@ -773,7 +774,8 @@ function pfAdminLoad() {
 }
 function pfAdminHtml() {
   var list = CLOUD.adminList;
-  return '<div class="pf-sec"><div class="pf-row"><input id="pf-aq" placeholder="닉네임 · 이메일 검색" value="' + cloudEsc(CLOUD.adminQ || '') + '" onkeydown="if(event.key===\'Enter\'){CLOUD.adminQ=this.value.trim();pfAdminLoad()}"><button class="btn btn-ghost" onclick="CLOUD.adminQ=cloudVal(\'pf-aq\').trim();pfAdminLoad()">찾기</button></div>' +
+  return '<div class="pf-sec"><div class="pf-row" style="justify-content:space-between"><span>🛠 <b>관리자 모드</b> · 켜면 힐링 공간의 별 · 물고기 · 고양이를 누구 것이든 지울 수 있어요</span><button class="btn ' + (ADMIN_MODE ? 'btn-primary' : 'btn-ghost') + '" onclick="adminModeSet(' + (!ADMIN_MODE) + ');pfRender()">' + (ADMIN_MODE ? '끄기' : '켜기') + '</button></div></div>' +
+    '<div class="pf-sec"><div class="pf-row"><input id="pf-aq" placeholder="닉네임 · 이메일 검색" value="' + cloudEsc(CLOUD.adminQ || '') + '" onkeydown="if(event.key===\'Enter\'){CLOUD.adminQ=this.value.trim();pfAdminLoad()}"><button class="btn btn-ghost" onclick="CLOUD.adminQ=cloudVal(\'pf-aq\').trim();pfAdminLoad()">찾기</button></div>' +
     (!list ? '<div class="acc-admin-empty">불러오는 중…</div>' : '<div class="acc-admin-list">' + list.map(function (u) {
       return '<div class="acc-admin-row"><div class="acc-admin-who"><b>' + cloudEsc(u.nickname) + (u.is_admin ? ' 👑' : '') + (u.banned ? ' 🚫' : '') + '</b><small>' + cloudEsc(u.email || '') + ' · Lv.' + u.level + ' · 가입 ' + accDay(u.created_at) + '</small></div>' +
         '<div class="acc-admin-coins">' + CHALK_IMG + ' <b>' + accNum(u.coins) + '</b></div>' +
