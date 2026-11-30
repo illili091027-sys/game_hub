@@ -174,7 +174,9 @@ function cloudAccRender() {
     h = '<div class="acc-menu-head"><b>' + cloudEsc(p.nickname) + '</b><small>Lv.' + p.level + ' · ' + CHALK_IMG + ' ' + walletCoins() + '</small></div>' +
       '<div class="cl-state">' + cloudStateText() + (CLOUD.saveFail || CLOUD.fail ? ' <button class="acc-btn" onclick="cloudRetry()">다시 시도</button>' : '') + '</div>' +
       '<button class="acc-menu-item" onclick="pfOpen()">🪪 내 프로필</button>' +
-      (p.is_admin ? '<button class="acc-menu-item" onclick="pfOpen(\'admin\');pfAdminLoad()">🔧 관리자</button>' +
+      /* 🔧 관리자 (자세히): 원래 있던 관리자 창 — 현황 · 사용자 · 방 · 기록 · 백업/복원 · 관리자 모드 (관리자 비밀번호로 들어가요) */
+      '<button class="acc-menu-item" onclick="accAdminOpen(true)">🔧 관리자 (자세히)</button>' +
+      (p.is_admin ? '<button class="acc-menu-item" onclick="pfOpen(\'admin\');pfAdminLoad()">👥 회원 관리 (분필 · 정지)</button>' +
         '<button class="acc-menu-item" onclick="adminModeSet(' + (!ADMIN_MODE) + ');accRender()">🛠 관리자 모드 ' + (ADMIN_MODE ? '끄기' : '켜기') + '</button>' : '') +
       '<button class="acc-menu-item" onclick="cloudLogout()">🚪 로그아웃</button>';
   }
