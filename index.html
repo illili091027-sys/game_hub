@@ -169,6 +169,18 @@ window.addEventListener('load', function () {
           <div class="game-name">WASD 대모험</div>
         </div>
       </button>
+      <button class="game-card" id="card-rummi" onclick="cardClicked('rummi')">
+        <div class="game-card-top">
+          <div class="game-icon">12</div>
+          <div class="game-name">숫자 타일 맞추기</div>
+        </div>
+      </button>
+      <button class="game-card" id="card-bell" onclick="cardClicked('bell')">
+        <div class="game-card-top">
+          <div class="game-icon">12</div>
+          <div class="game-name">할리갈리</div>
+        </div>
+      </button>
       <button class="game-card" id="card-omok" onclick="cardClicked('omok')">
         <div class="game-card-top">
           <div class="game-icon">12</div>
@@ -1051,6 +1063,68 @@ window.addEventListener('load', function () {
   </div>
 </div>
 
+<div id="bell" class="view">
+  <div class="wrap hb-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="hb-room-pill">방</span>
+    </div>
+    <h2 class="game-heading">할리갈리</h2>
+    <div class="sd-msg over" id="hb-error" style="display:none"></div>
+    <div id="hb-main">
+      <div class="yg-timebar"><div class="yg-bar" id="hb-bar"></div></div>
+      <div class="hb-table">
+        <div class="hb-seats" id="hb-seats"></div>
+        <div class="hb-banner" id="hb-banner"></div>
+        <button class="hb-bell" id="hb-bell" onclick="hbRing()" aria-label="종 치기"><span class="hb-dome"></span><span class="hb-knob"></span><span class="hb-base"></span></button>
+      </div>
+      <div class="hb-center">
+        <button class="btn btn-primary hb-flip" id="hb-flip" onclick="hbFlip()">카드 뒤집기 <small>(Enter)</small></button>
+        <div class="hb-tip" id="hb-tip"></div>
+        <div class="hb-keys">🔔 종: 스페이스바 또는 종을 클릭</div>
+      </div>
+      <div class="yg-result board-box" id="hb-result" style="display:none">
+        <div class="db-result-title">🏆 결과</div>
+        <div id="hb-result-rank"></div>
+        <button class="btn btn-primary" id="hb-restart" onclick="hbHostRestart()">한 판 더!</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="rummi" class="view">
+  <div class="wrap rm-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="rm-room-pill">방</span>
+    </div>
+    <h2 class="game-heading">숫자 타일 맞추기</h2>
+    <div class="sd-msg over" id="rm-error" style="display:none"></div>
+    <div id="rm-main">
+      <div class="rm-board">
+        <div class="rm-people" id="rm-people"></div>
+        <div class="rm-mid">
+          <div class="rm-tiprow"><div class="rm-tip" id="rm-tip"></div><span class="rm-timer" id="rm-timer"></span></div>
+          <div class="rm-table" id="rm-table"></div>
+        </div>
+        <div class="rm-side">
+          <button class="rm-sortb" onclick="rmSortRack('num')" title="숫자순 정렬">789</button>
+          <button class="rm-sortb" onclick="rmSortRack('col')" title="같은 숫자끼리 정렬">777</button>
+          <button class="rm-drawbig" id="rm-drawb" onclick="rmDrawBtn()" title="한 장 뽑기"><b>＋</b><small id="rm-poolc">🀫 0</small></button>
+        </div>
+      </div>
+      <div class="rm-toast" id="rm-toast"></div>
+      <div class="rm-rackbox">
+        <div class="rm-rack" id="rm-rack"></div>
+        <div class="rm-btns"><button class="btn btn-primary" id="rm-commit" onclick="rmCommit()">✅ 차례 끝내기</button><button class="btn btn-ghost" id="rm-reset" onclick="rmReset()">🔄 처음대로</button><button class="btn btn-ghost" id="rm-back" style="display:none" onclick="rmBackToRack()">↩ 손으로</button></div>
+      </div>
+      <div class="yg-result board-box" id="rm-result" style="display:none">
+        <div class="db-result-title">🏆 결과</div>
+        <div id="rm-result-rank"></div>
+        <button class="btn btn-primary" id="rm-restart" onclick="rmHostRestart()">한 판 더!</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="omok" class="view">
   <div class="wrap om-wrap">
     <div class="topbar">
@@ -1121,8 +1195,8 @@ window.addEventListener('load', function () {
       <div class="yg-timebar"><div class="yg-bar" id="bl-bar"></div><span id="bl-bar-num"></span></div>
       <div id="bl-cardbox"></div>
       <div class="yg-setup" id="bl-setup" style="display:none">
-        <div class="yg-setup-title">어떤 물건으로 할까요?</div>
-        <div class="yg-cats"><button class="yg-cat" onclick="blPickCat('thing')">✏️ 물건</button><button class="yg-cat" onclick="blPickCat('food')">🍕 음식</button><button class="yg-cat" onclick="blPickCat('animal')">🐶 동물</button><button class="yg-cat" onclick="blPickCat('mix')">🎲 다 섞어서</button></div>
+        <div class="yg-setup-title">물건 · 음식이 랜덤으로 나와요!</div>
+        <div class="yg-cats"><button class="yg-cat" onclick="blPickCat('mix')">🎲 시작!</button></div>
       </div>
       <div class="yg-board">
         <div class="yg-feed" id="bl-feed"></div>
@@ -1700,6 +1774,8 @@ window.addEventListener('load', function () {
 <script src="js/blind.js"></script>
 <script src="js/five.js"></script>
 <script src="js/omok.js"></script>
+<script src="js/bell.js"></script>
+<script src="js/rummi.js"></script>
 <script src="js/manuals.js"></script>
 <script src="js/channels.js"></script>
 <script src="js/screenshare.js"></script>

@@ -140,24 +140,31 @@ function bgBuildFillGrid() {
   });
 }
 
-/* 자동 채우기: 이미 적은 칸은 그대로 두고 빈칸만 주제에 맞는 단어로 채워요 (겹치지 않게) */
+/* 자동 채우기: 누를 때마다 16칸을 주제에 맞는 단어로 새로 채워요 (겹치지 않게) */
 function bgRandomFill() {
   if (!BG_STATE) return;
   var pool;
   if (BG_STATE.topic.indexOf('숫자') === 0) pool = Array.from({ length: 50 }, function (_, i) { return String(i + 1); });
   else pool = (BG_WORDS[BG_STATE.topic] || '').split(' ').filter(Boolean);
   var inputs = Array.prototype.slice.call(document.querySelectorAll('#bg-fill-grid input'));
-  var used = {};
-  inputs.forEach(function (inp) { if (inp.value.trim()) used[bgNorm(inp.value)] = 1; });
-  var cand = shuffleArray(pool.filter(function (w) { return !used[bgNorm(w)]; }));
-  inputs.forEach(function (inp) { if (!inp.value.trim() && cand.length) inp.value = cand.pop(); });
+  /* 누를 때마다 16칸을 전부 새로 섞어 채워요 */
+  var cand = shuffleArray(pool.slice());
+  inputs.forEach(function (inp) { if (cand.length) inp.value = cand.pop(); });
   document.getElementById('bg-fill-err').textContent = '';
 }
 
+function bgFillEmpty() {
+  if (!BG_STATE) return;
+  var pool = BG_STATE.topic.indexOf('숫자') === 0 ? Array.from({ length: 50 }, function (_, i) { return String(i + 1); }) : (BG_WORDS[BG_STATE.topic] || '').split(' ').filter(Boolean);
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('#bg-fill-grid input')), used = {};
+  inputs.forEach(function (inp) { if (inp.value.trim()) used[bgNorm(inp.value)] = 1; });
+  var cand = shuffleArray(pool.filter(function (w) { return !used[bgNorm(w)]; }));
+  inputs.forEach(function (inp) { if (!inp.value.trim() && cand.length) inp.value = cand.pop(); });
+}
 function bgSubmitBoard(force) {
   var st = BG_STATE;
   if (!st || st.phase !== 'fill') return;
-  if (force) bgRandomFill(); // 시간이 다 되면 빈칸은 자동으로 채워서 제출
+  if (force) bgFillEmpty(); // 시간이 다 되면 빈칸만 자동으로 채워서 제출
   var vals = Array.prototype.map.call(document.querySelectorAll('#bg-fill-grid input'), function (i) { return i.value.trim(); });
   var err = document.getElementById('bg-fill-err');
   if (!force) {

@@ -15,9 +15,9 @@ var BOT_GAMES = { dobble: 2, quiz: 2, bingo: 2 };
 
 /* 봇 성격: 반응 속도(ms 범위), 퀴즈 정답률 */
 var BOT_DEFS = [
-  { id: 'bot1', name: '양배추1', dobble: [1400, 2400], quiz: { min: 3500, max: 7500, acc: 0.78 }, bingo: [1500, 3500] },
-  { id: 'bot2', name: '양배추2', dobble: [2000, 3300], quiz: { min: 5500, max: 11000, acc: 0.62 }, bingo: [2500, 5500] },
-  { id: 'bot3', name: '양배추3', dobble: [2700, 4000], quiz: { min: 7000, max: 14000, acc: 0.5 }, bingo: [3000, 7000] }
+  { id: 'bot1', name: '양배추1', dobble: [3200, 5200], quiz: { min: 3500, max: 7500, acc: 0.78 }, bingo: [1500, 3500] },
+  { id: 'bot2', name: '양배추2', dobble: [4200, 6500], quiz: { min: 5500, max: 11000, acc: 0.62 }, bingo: [2500, 5500] },
+  { id: 'bot3', name: '양배추3', dobble: [5200, 7800], quiz: { min: 7000, max: 14000, acc: 0.5 }, bingo: [3000, 7000] }
 ];
 
 function botIs(pid) { return /^bot\d+$/.test(String(pid || '')); }

@@ -19,7 +19,7 @@ var TBL_GAMES = {
   bomb: { n: '똥벼락 대탈출', min: 2, max: 10 }, quiz: { n: '상식 끝판왕', min: 2, max: 10 }, hues: { n: '색감과 직감', min: 3, max: 10 },
   tapple: { n: '태플', min: 2, max: 10 }, relay: { n: '엉뚱 그림 릴레이', min: 3, max: 10 }, bingo: { n: '빙고 대작전', min: 2, max: 10 },
   tickbomb: { n: '폭탄 돌리기', min: 2, max: 12 }, dobble: { n: '얼른 버려!', min: 2, max: 8 }, catch: { n: '캐치마인드', min: 2, max: 10 },
-  wasd: { n: 'WASD 대모험', min: 1, max: 4 }, yang: { n: '양세찬 게임', min: 2, max: 8 }, blind: { n: '모른 채 설명하기', min: 2, max: 8 }, five: { n: '54321 게임', min: 2, max: 8 }, omok: { n: '오목', min: 1, max: 10 }, land: { n: '땅따먹기', min: 2, max: 10, team: true },
+  wasd: { n: 'WASD 대모험', min: 1, max: 4 }, yang: { n: '양세찬 게임', min: 2, max: 8 }, blind: { n: '모른 채 설명하기', min: 2, max: 8 }, five: { n: '54321 게임', min: 2, max: 8 }, omok: { n: '오목', min: 1, max: 10 }, bell: { n: '할리갈리', min: 2, max: 6 }, rummi: { n: '숫자 타일 맞추기', min: 2, max: 4 }, land: { n: '땅따먹기', min: 2, max: 10, team: true },
   wheelrace: { n: '바퀴 레이스', min: 1, max: 10 },
   baby: { n: '먼작귀 키우기', min: 1, max: 10 }
 };

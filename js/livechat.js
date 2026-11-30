@@ -66,8 +66,8 @@ function overlayHost() {
   return document.body;
 }
 /* 혼자 하기 분필: 같은 걸로 여러 번 못 받게(onceKey), 하루 최대 300분필 */
-var SOLO_DAILY_CAP = 1000;
-var SOLO_COIN_MULT = 3;   /* 혼자 하기 분필 전체 배율 (짜다는 의견으로 3배) */
+var SOLO_DAILY_CAP = 600;   /* 혼자 하기 하루 최대 (같이하기 한 판 25~100에 맞춰 조정) */
+var SOLO_COIN_MULT = 2;   /* 혼자 하기 분필 배율: 잘하면 한 판 ≈ 100 (같이하기 1등 100과 비슷하게) */
 function soloCoin(amount, reason, onceKey) {
   amount = Math.max(0, Math.round((amount || 0) * SOLO_COIN_MULT));
   if (!amount) return 0;

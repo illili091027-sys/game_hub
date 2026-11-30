@@ -744,9 +744,10 @@ function bbResize() {
 function bbSY(y) { return BB_H - (y - BB.camY); }
 
 /* 몽실몽실 뭉게구름: 큰 덩어리 여러 개 + 파란 테두리 + 아래쪽 연한 그림자 */
+/* 동글동글: 크고 둥근 덩어리 위주 */
 var BB_PUFFS = [
-  [0.04, 0.20, 0.23], [-0.24, 0.33, 0.18], [0.29, 0.32, 0.17],
-  [-0.33, 0.48, 0.15], [-0.11, 0.50, 0.18], [0.14, 0.50, 0.18], [0.35, 0.47, 0.14]
+  [-0.02, 0.24, 0.24], [-0.26, 0.36, 0.19], [0.24, 0.34, 0.2],
+  [-0.36, 0.5, 0.15], [-0.14, 0.52, 0.19], [0.1, 0.53, 0.19], [0.34, 0.5, 0.16]
 ];
 function bbPuffPath(ctx, cx, top, w, dx, dy) {
   ctx.beginPath();
@@ -760,7 +761,7 @@ function bbCloudShape(ctx, cx, top, w, fill, stroke, shade) {
   ctx.save();
   /* 1) 테두리: 굵은 선을 먼저 그리고 2) 흰색으로 덮으면 바깥선만 남아요 */
   /* 얄쌍하게: 세로로 납작하게 눌러요 */
-  ctx.translate(cx, top); ctx.scale(1, 0.68); ctx.translate(-cx, -top);
+  ctx.translate(cx, top); ctx.scale(1, 0.8); ctx.translate(-cx, -top);
   bbPuffPath(ctx, cx, top, w);
   ctx.lineWidth = Math.max(3.5, w * 0.04);
   ctx.lineJoin = 'round';
@@ -829,7 +830,7 @@ function bbDrawCloud(ctx, c) {
     }
     if (c.amp) {
       ctx.fillStyle = 'rgba(111,195,223,0.9)';
-      ctx.font = 'bold 12px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif';
+      ctx.font = 'bold 12px "Jua", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('◀ ▶', c.x, top + c.w * 0.22);
     }
@@ -898,19 +899,20 @@ function bbDraw() {
   var age = bbLvl();
   var tNight = Math.min(1, Math.max(0, (age - 6) / 14));
   var g = ctx.createLinearGradient(0, 0, 0, BB_H);
+  /* 파스텔 하늘: 낮(하늘색·분홍) → 노을(살구·라벤더) → 밤(보라·남색) */
   g.addColorStop(0, tNight > 0.5 ? '#2b3a78' : (tNight > 0 ? '#7da7e8' : '#79b9f2'));
   g.addColorStop(1, tNight > 0.5 ? '#5d6fb8' : '#bfe3ff');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, BB_W, BB_H);
   if (tNight > 0.5) {
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    for (var s = 0; s < 25; s++) {
-      var sx = (s * 97) % BB_W, sy = ((s * 53 + BB.camY * 0.1) % BB_H);
-      ctx.fillRect(sx, sy, 2, 2);
+    for (var s = 0; s < 25; s++) {   /* 반짝반짝 별 */
+      var sx = (s * 97) % BB_W, sy = ((s * 53 + BB.camY * 0.1) % BB_H), tw = 0.5 + 0.5 * Math.sin(BB.t * 3 + s), sr = 1.5 + (s % 3) + tw;
+      ctx.fillStyle = 'rgba(255,248,210,' + (0.5 + tw * 0.5) + ')';
+      ctx.beginPath(); ctx.moveTo(sx, sy - sr * 1.6); ctx.quadraticCurveTo(sx, sy, sx + sr * 1.6, sy); ctx.quadraticCurveTo(sx, sy, sx, sy + sr * 1.6); ctx.quadraticCurveTo(sx, sy, sx - sr * 1.6, sy); ctx.quadraticCurveTo(sx, sy, sx, sy - sr * 1.6); ctx.fill();
     }
   }
   // 멀리 있는 배경 구름(천천히 움직임)
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
   BB_BG_PUFFS.forEach(function (p) {
     var y = ((p.y - BB.camY * 0.25) % 900 + 900) % 900 - 200;
     var x = (p.x + BB.t * 6 * p.s) % (BB_W + 120) - 60;
@@ -927,15 +929,19 @@ function bbDraw() {
     ctx.strokeStyle = 'rgba(120,80,60,0.7)';
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(bl.x, y + 18); ctx.quadraticCurveTo(bl.x + 6, y + 34, bl.x, y + 48); ctx.stroke();
-    ctx.fillStyle = bl.color;
+    var bgd = ctx.createRadialGradient(bl.x - 5, y - 7, 2, bl.x, y, 20); bgd.addColorStop(0, '#fff'); bgd.addColorStop(0.25, bl.color); bgd.addColorStop(1, bl.color);
+    ctx.fillStyle = bgd;
     ctx.beginPath(); ctx.ellipse(bl.x, y, 14, 18, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = bl.color; ctx.beginPath(); ctx.moveTo(bl.x - 3, y + 20); ctx.lineTo(bl.x + 3, y + 20); ctx.lineTo(bl.x, y + 16); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath(); ctx.ellipse(bl.x - 5, y - 6, 3, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(90,60,80,.55)'; ctx.beginPath(); ctx.arc(bl.x - 4, y + 1, 1.6, 0, 7); ctx.arc(bl.x + 4, y + 1, 1.6, 0, 7); ctx.fill();   /* 풍선 얼굴 */
+    ctx.strokeStyle = 'rgba(90,60,80,.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bl.x, y + 3, 2.5, 0.2, Math.PI - 0.2); ctx.stroke();
   });
   // 반짝이
   BB.sparkles.forEach(function (s) {
     var y = bbSY(s.y);
-    ctx.fillStyle = 'rgba(255,240,150,' + Math.max(0, Math.min(1, s.life * 2)) + ')';
+    ctx.fillStyle = (s.x | 0) % 2 ? 'rgba(255,170,200,' + Math.max(0, Math.min(1, s.life * 2)) + ')' : 'rgba(255,236,150,' + Math.max(0, Math.min(1, s.life * 2)) + ')';
     ctx.beginPath();
     ctx.moveTo(s.x, y - 5); ctx.lineTo(s.x + 1.5, y - 1.5); ctx.lineTo(s.x + 5, y); ctx.lineTo(s.x + 1.5, y + 1.5);
     ctx.lineTo(s.x, y + 5); ctx.lineTo(s.x - 1.5, y + 1.5); ctx.lineTo(s.x - 5, y); ctx.lineTo(s.x - 1.5, y - 1.5);
@@ -956,7 +962,7 @@ function bbDraw() {
   // 떠오르는 글자
   BB.pops.forEach(function (p) {
     ctx.globalAlpha = Math.min(1, p.life * 1.5);
-    ctx.font = 'bold 20px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif';
+    ctx.font = 'bold 20px "Jua", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#ffffff';
@@ -966,7 +972,7 @@ function bbDraw() {
     ctx.fillText(p.text, p.x, y);
     ctx.globalAlpha = 1;
   });
-  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
+  PL.finish(ctx, 0.35);   /* ✨ 은은한 빛 */
 }
 
 (function bbSetupInput() {

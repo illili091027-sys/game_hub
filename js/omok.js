@@ -154,7 +154,7 @@ function omPlace(st, i) {
 }
 function omSoloEnd() {
   var st = OM.st, r = OM.save.rec[st.level] || (OM.save.rec[st.level] = { w: 0, l: 0 });
-  if (st.winner === st.me) { r.w++; typeof celebrateWin === 'function' && celebrateWin('omok:' + Date.now(), ['나'], '오목 · 봇(' + omLevelName(st.level) + ') 이김!'); }
+  if (st.winner === st.me) { r.w++; typeof soloCoin === 'function' && soloCoin({ easy: 5, normal: 15, hard: 35 }[st.level] || 5, '오목 봇(' + omLevelName(st.level) + ') 이김!'); typeof celebrateWin === 'function' && celebrateWin('omok:' + Date.now(), ['나'], '오목 · 봇(' + omLevelName(st.level) + ') 이김!'); }
   else if (st.winner !== 'draw') r.l++;
   omSaveStore();
 }

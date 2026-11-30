@@ -4,6 +4,7 @@
    - 남은 블록을 더 놓을 곳이 없으면 끝. 최고 점수는 이 기기에 저장돼요.
    - 블록 한 칸 한 칸은 사용자가 준 그림(data/block-tiles.js)으로 그려요. */
 var BP = null, BP_RAF = null, BP_IMG = null;
+var BP_COLORS = [['#ff8a80', '#f0605a'], ['#ffb74d', '#f59a23'], ['#ffe066', '#f5c518'], ['#7ed957', '#4cbb3a'], ['#4fc3f7', '#229ee0'], ['#7986cb', '#5463c0'], ['#ba68c8', '#9a45ad'], ['#f48fb1', '#e2638e'], ['#4dd0c1', '#22ae9e'], ['#ff7043', '#e8532a']];
 var BP_N = 8;
 var BP_SHAPES = [
   [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]],
@@ -22,7 +23,6 @@ function bpBest() { try { return +localStorage.getItem('gamehub_blockpop_best') 
 function stopBlockPop() { cancelAnimationFrame(BP_RAF); BP_RAF = null; }
 function startBlockPop() {
   stopBlockPop();
-  if (!BP_IMG && typeof BLOCK_TILES_SRC === 'string') { BP_IMG = new Image(); BP_IMG.src = BLOCK_TILES_SRC; }
   var cv = document.getElementById('bp-canvas');
   BP = { cv: cv, ctx: cv.getContext('2d'), board: [], slots: [], score: 0, shown: 0, combo: 0, since: 0, drag: null, fx: [], pops: [], over: false, best: bpBest() };
   for (var i = 0; i < BP_N * BP_N; i++) BP.board.push(-1);
@@ -151,8 +151,10 @@ function bpTile(ctx, tile, x, y, s, alpha) {
   var r = s * 0.14;
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + s, y, x + s, y + s, r); ctx.arcTo(x + s, y + s, x, y + s, r); ctx.arcTo(x, y + s, x, y, r); ctx.arcTo(x, y, x + s, y, r); ctx.closePath();
   ctx.clip();
-  if (BP_IMG && BP_IMG.complete && BP_IMG.naturalWidth) ctx.drawImage(BP_IMG, tile * 96, 0, 96, 96, x, y, s, s);
-  else { ctx.fillStyle = 'hsl(' + tile * 30 + ',60%,60%)'; ctx.fillRect(x, y, s, s); }
+  /* 단색 블록 (밝은 사탕색) */
+  var col = BP_COLORS[((tile % BP_COLORS.length) + BP_COLORS.length) % BP_COLORS.length];
+  var tg = ctx.createLinearGradient(x, y, x, y + s); tg.addColorStop(0, col[0]); tg.addColorStop(1, col[1]);
+  ctx.fillStyle = tg; ctx.fillRect(x, y, s, s);
   /* 블록 느낌: 위 밝게, 아래 어둡게 테두리 */
   ctx.lineWidth = Math.max(2, s * 0.08);
   ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(x, y + s); ctx.lineTo(x, y); ctx.lineTo(x + s, y); ctx.stroke();
@@ -162,23 +164,36 @@ function bpTile(ctx, tile, x, y, s, alpha) {
 function bpDraw() {
   var ctx = BP.ctx, now = Date.now();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  var g = ctx.createLinearGradient(0, 0, 0, BP_H); g.addColorStop(0, '#3d4f8f'); g.addColorStop(1, '#2c3870');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, BP_W, BP_H);
+  /* ☀️ 밝은 배경: 하늘색→복숭아빛 + 몽글몽글 빛방울 (한 번 그려 두고 다시 써요) */
+  if (!BP.bg || BP.bg.width !== ctx.canvas.width) {
+    var bc = document.createElement('canvas'); bc.width = ctx.canvas.width; bc.height = ctx.canvas.height;
+    var b = bc.getContext('2d'), kx = bc.width / BP_W; b.scale(kx, kx);
+    var g = b.createLinearGradient(0, 0, 0, BP_H); g.addColorStop(0, '#bfe9ff'); g.addColorStop(0.55, '#e3f4ff'); g.addColorStop(1, '#ffe9d6');
+    b.fillStyle = g; b.fillRect(0, 0, BP_W, BP_H);
+    var dots = [[40, 90, 60, '255,255,255,.55'], [BP_W - 50, 140, 80, '255,240,200,.5'], [70, BP_H - 90, 90, '255,214,230,.45'], [BP_W - 70, BP_H - 60, 70, '200,240,220,.5'], [BP_W / 2, 30, 110, '255,255,255,.35']];
+    dots.forEach(function (d) { var rg = b.createRadialGradient(d[0], d[1], 0, d[0], d[1], d[2]); rg.addColorStop(0, 'rgba(' + d[3] + ')'); rg.addColorStop(1, 'rgba(255,255,255,0)'); b.fillStyle = rg; b.fillRect(0, 0, BP_W, BP_H); });
+    b.fillStyle = 'rgba(255,255,255,.75)';
+    [[30, 40, 1.4], [BP_W - 40, 60, 1], [BP_W - 26, BP_H - 140, 1.2], [24, BP_H - 180, 0.9]].forEach(function (c) {   /* 작은 구름 */
+      b.save(); b.translate(c[0], c[1]); b.scale(c[2], c[2]); b.beginPath(); b.arc(0, 0, 10, 0, 7); b.arc(12, -5, 12, 0, 7); b.arc(24, 0, 9, 0, 7); b.fill(); b.restore();
+    });
+    BP.bg = bc;
+  }
+  ctx.drawImage(BP.bg, 0, 0);
   /* 점수 (부드럽게 올라가요) */
   BP.shown += Math.ceil((BP.score - BP.shown) / 6);
   if (BP.shown > BP.score) BP.shown = BP.score;
-  ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 15px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'left'; ctx.fillText('👑 ' + BP.best, 16, 28);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 36px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(BP.shown, BP_W / 2, 50);
-  ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = 'bold 12px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'left'; ctx.fillText(BP_STAGE_NAME[bpStage()], 16, 50);
-  if (BP.combo > 1) { ctx.fillStyle = '#ff8a80'; ctx.font = 'bold 15px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'right'; ctx.fillText('콤보 ×' + BP.combo, BP_W - 16, 28); }
+  ctx.fillStyle = '#f39c12'; ctx.font = 'bold 15px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'left'; ctx.fillText('👑 ' + BP.best, 16, 28);
+  ctx.fillStyle = '#2b3a67'; ctx.font = 'bold 36px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(BP.shown, BP_W / 2, 50);
+  ctx.fillStyle = 'rgba(43,58,103,0.6)'; ctx.font = 'bold 12px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'left'; ctx.fillText(BP_STAGE_NAME[bpStage()], 16, 50);
+  if (BP.combo > 1) { ctx.fillStyle = '#ff5c8a'; ctx.font = 'bold 15px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'right'; ctx.fillText('콤보 ×' + BP.combo, BP_W - 16, 28); }
   /* 판 */
   /* ✨ 판: 둥근 모서리 + 안쪽 그림자 */
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-  ctx.fillStyle = '#1e2752'; bpRR(ctx, BP_BX - 6, BP_BY - 6, BP_C * BP_N + 12, BP_C * BP_N + 12, 12); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.shadowColor = 'rgba(80,120,170,0.28)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#ffffff'; bpRR(ctx, BP_BX - 6, BP_BY - 6, BP_C * BP_N + 12, BP_C * BP_N + 12, 12); ctx.fill(); ctx.restore();
   for (var y = 0; y < BP_N; y++) for (var x = 0; x < BP_N; x++) {
     var v = BP.board[y * BP_N + x], px = BP_BX + x * BP_C, py = BP_BY + y * BP_C;
-    ctx.fillStyle = '#26306a'; bpRR(ctx, px + 1, py + 1, BP_C - 2, BP_C - 2, 5); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(px + 3, py + 1, BP_C - 6, 3);
+    ctx.fillStyle = (x + y) % 2 ? '#eef4fb' : '#e6eef8'; bpRR(ctx, px + 1, py + 1, BP_C - 2, BP_C - 2, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(90,120,170,0.08)'; ctx.fillRect(px + 3, py + 1, BP_C - 6, 3);
   }
   for (var y3 = 0; y3 < BP_N; y3++) for (var x3 = 0; x3 < BP_N; x3++) {
     var v3 = BP.board[y3 * BP_N + x3];
@@ -188,7 +203,7 @@ function bpDraw() {
   var d = BP.drag;
   if (d && d.gx != null) {
     var L = bpLinesIf(d.p.cells, d.gx, d.gy);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillStyle = 'rgba(255,214,90,0.35)';
     L.rows.forEach(function (r) { ctx.fillRect(BP_BX, BP_BY + r * BP_C, BP_C * BP_N, BP_C); });
     L.cols.forEach(function (c) { ctx.fillRect(BP_BX + c * BP_C, BP_BY, BP_C, BP_C * BP_N); });
     d.p.cells.forEach(function (c) { bpTile(ctx, d.p.tile, BP_BX + (d.gx + c[0]) * BP_C + 1, BP_BY + (d.gy + c[1]) * BP_C + 1, BP_C - 2, 0.45); });
@@ -215,19 +230,19 @@ function bpDraw() {
     p.cells.forEach(function (c) { bpTile(ctx, p.tile, ox + c[0] * cs, oy + c[1] * cs, cs - 1, can ? 1 : 0.3); });
   }
   /* 끌고 있는 블록 (판 칸 크기로) */
-  if (d) { ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; d.p.cells.forEach(function (c) { bpRR(ctx, d.x + c[0] * BP_C + 6, d.y + c[1] * BP_C + 10, BP_C - 2, BP_C - 2, 6); ctx.fill(); }); ctx.restore();
+  if (d) { ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = '#3a5a8a'; d.p.cells.forEach(function (c) { bpRR(ctx, d.x + c[0] * BP_C + 6, d.y + c[1] * BP_C + 10, BP_C - 2, BP_C - 2, 6); ctx.fill(); }); ctx.restore();
     d.p.cells.forEach(function (c) { bpTile(ctx, d.p.tile, d.x + c[0] * BP_C, d.y + c[1] * BP_C, BP_C - 2); }); }
   /* 점수 글씨 */
   BP.pops = BP.pops.filter(function (q) {
     var t = (now - q.at) / 1100; if (t >= 1) return false;
-    ctx.globalAlpha = 1 - t; ctx.fillStyle = '#fff'; ctx.font = 'bold 22px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'center';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,20,80,0.8)';
+    ctx.globalAlpha = 1 - t; ctx.fillStyle = '#ff6f3c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = 'bold 22px "LeeSeoyun", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Nanum Gothic", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
     var ty = BP_BY + BP_C * BP_N / 2 - t * 40;
     ctx.strokeText(q.t, BP_W / 2, ty); ctx.fillText(q.t, BP_W / 2, ty);
     ctx.globalAlpha = 1;
     return true;
   });
-  PL.finish(ctx, 0.8);   /* ✨ 은은한 빛 + 가장자리 그늘 */
+  PL.finish(ctx, 0.3);   /* ✨ 은은한 빛 + 가장자리 그늘 */
 }
 function bpSize(cells) { var w = 0, h = 0; cells.forEach(function (c) { w = Math.max(w, c[0] + 1); h = Math.max(h, c[1] + 1); }); return { w: w, h: h }; }
 

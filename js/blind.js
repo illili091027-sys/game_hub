@@ -15,7 +15,7 @@ var BL_CATS = {
   thing: { name: '✏️ 물건', words: null },
   food: { name: '🍕 음식', words: null },
   animal: { name: '🐶 동물', words: null },
-  mix: { name: '🎲 다 섞어서', words: null }
+  mix: { name: '🎲 랜덤 (물건 · 음식)', words: null }
 };
 var BL_ASK = ['그거 어디에 써요?', '보통 어디에 있어요?', '크기는 어느 정도예요?', '무슨 색이에요?', '얼마쯤 해요?', '하루에 몇 번 써요?', '처음 써 본 게 언제예요?', '없으면 어떻게 돼요?', '냄새는 어때요?', '누구한테 선물하고 싶어요?', '집에 몇 개 있어요?', '그거랑 무슨 추억 있어요?'];
 var BL_REACT = ['😂 ㅋㅋㅋㅋ', '🔥 가까워요!', '🧊 완전 멀어요', '😮 오 비슷해요', '🙅 그건 아니에요'];
@@ -30,7 +30,7 @@ function blNorm(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 function blEmoji(w) { return BL_EMOJI[w] || '🎁'; }
 function blPool(cat) {
   if (typeof YG_CATS === 'undefined') return Object.keys(BL_EMOJI);
-  if (cat === 'mix') return YG_CATS.thing.words.concat(YG_CATS.food.words, YG_CATS.animal.words);
+  if (cat === 'mix') return YG_CATS.thing.words.concat(YG_CATS.food.words);   /* 랜덤: 물건 + 음식 (동물은 빼요) */
   return YG_CATS[cat].words.slice();
 }
 
@@ -103,7 +103,39 @@ function blHostReveal(st, ok, by) {
   st.feed.push({ k: 'r', v: st.word, ok: ok ? 1 : 0, pid: st.order[st.turn], by: by || null });
   st.done++;
 }
-/* 대답 하나의 점수 = 친구들 평가 평균(0~2) 반올림. 한 차례에 최대 BL_RATE_CAP점 */
+/* 🤖 채점봇: 설명하는 사람의 대답이 (숨은 물건에 비춰) 얼마나 말이 되는지 0~2점
+   - 숨은 물건의 종류(음식 · 동물 · 물건)에 어울리는 말이면 +1, 다른 종류 말이면 -0.5
+   - 생김새 · 쓰임을 설명하는 말 +0.5, 질문에 바로 답했으면 +0.5, 충분히 길면 +0.5
+   - 숨은 낱말과 같은 글자가 들어 있으면 +1 (거의 맞힌 거나 다름없어요!)  · 한 차례 최대 BL_RATE_CAP점 */
+var BL_KW = {
+  food: ['먹', '맛', '달', '짜', '맵', '매워', '시큼', '새콤', '고소', '배고', '배불', '식당', '요리', '냉장고', '간식', '부엌', '데우', '굽', '구워', '끓', '씹', '마시', '그릇', '접시', '숟가락', '젓가락', '살찌', '칼로리', '맛있', '디저트', '반찬', '밥', '국물', '튀기', '배달'],
+  animal: ['동물', '털', '다리', '꼬리', '울어', '울음', '짖', '키우', '동물원', '먹이', '날개', '헤엄', '수영', '뛰어', '물어', '새끼', '야생', '사냥', '숲', '바다', '산에', '귀엽', '애완', '반려', '발톱', '이빨', '알을', '살아', '기어', '날아'],
+  thing: ['쓰', '써', '사용', '집에', '방에', '책상', '손으로', '들고', '가방', '학교', '회사', '가게', '사요', '샀', '전기', '버튼', '고장', '플라스틱', '쇠', '나무로', '종이', '유리', '넣', '꺼내', '충전', '켜', '끄', '닫', '열어', '도구', '물건']
+};
+var BL_DESC = ['크', '작', '색', '동그', '둥글', '네모', '길', '짧', '무거', '가벼', '부드', '딱딱', '말랑', '뾰족', '반짝', '하얀', '빨간', '노란', '초록', '파란', '검은', '냄새', '소리', '차가', '뜨거', '따뜻', '비싸', '싸요', '많이', '매일', '자주'];
+var BL_VERDICT = ['🤨 음… 잘 모르겠어요', '🙂 그럴듯해요', '💯 완전 말 돼요'];
+function blWordCat(w) {
+  if (typeof YG_CATS !== 'undefined') { if (YG_CATS.food && YG_CATS.food.words.indexOf(w) >= 0) return 'food'; if (YG_CATS.animal && YG_CATS.animal.words.indexOf(w) >= 0) return 'animal'; }
+  return 'thing';
+}
+function blBotJudge(st, fe) {
+  var t = String(fe.v || '').replace(/\s+/g, ''), w = st.word || '', raw = 0;
+  if (t.length >= 3 && w) {
+    var cat = blWordCat(w), has = function (list) { return list.some(function (k) { return t.indexOf(k) >= 0; }); };
+    if (has(BL_KW[cat])) raw += 1;
+    Object.keys(BL_KW).forEach(function (c) { if (c !== cat && has(BL_KW[c]) && !has(BL_KW[cat])) raw -= 0.5; });
+    if (has(BL_DESC)) raw += 0.5;
+    if (t.length >= 8) raw += 0.5;
+    var last = null; for (var i = st.feed.length - 1; i >= 0 && i >= st.feed.length - 3; i--) { if (st.feed[i].k === 'q') { last = st.feed[i]; break; } if (st.feed[i].k === 'd') break; }
+    if (last) raw += 0.5;
+    if (w.split('').some(function (ch) { return t.indexOf(ch) >= 0; })) raw += 1;
+  }
+  var want = raw >= 2 ? 2 : raw >= 1 ? 1 : 0, used = 0;
+  st.feed.forEach(function (g) { if (g.k === 'd' && g.pid === fe.pid && g.t === fe.t) used += g.pts || 0; });
+  fe.pts = Math.max(0, Math.min(want, BL_RATE_CAP - used)); fe.bot = want;
+  if (fe.pts) st.score[fe.pid] = (st.score[fe.pid] || 0) + fe.pts;
+}
+/* (예전) 친구 평가 방식 — 지금은 쓰지 않아요 */
 var BL_RATE_CAP = 6;
 function blRecalc(st, f) {
   var others = Math.max(1, st.order.length - 1), sum = 0;
@@ -143,7 +175,7 @@ function blHostTick() {
           var isD = st.phase === 'play' && pid === d;
           var v = String(m.v).slice(0, 80);
           var fe = { pid: pid, k: isD ? 'd' : 'q', v: isD || st.phase !== 'play' ? v : blMask(st, v) };
-          if (isD) { fe.id = st.nid = (st.nid || 0) + 1; fe.t = st.done; fe.rt = {}; fe.pts = 0; }
+          if (isD) { fe.id = st.nid = (st.nid || 0) + 1; fe.t = st.done; blBotJudge(st, fe); }
           st.feed.push(fe);
           if (!isD && st.phase === 'play' && !/^[😂🔥🧊😮🙅]/.test(v)) st.lastAsk = pid;
           changed = true;
@@ -284,9 +316,7 @@ function blRender() {
       if (f.k === 'd' && f.id) {
         var rt = f.rt || {}, c1 = 0, c2 = 0; Object.keys(rt).forEach(function (k) { if (rt[k] === 1) c1++; else if (rt[k] === 2) c2++; });
         var myR = BL_MY_RATE[st.gameId + ':' + f.id] || rt[me_] || 0;
-        extra = '<div class="bl-rate">' + (mine ? '<span class="bl-rate-l">말이 되나요?</span>' :
-          '<button class="bl-rb' + (myR === 1 ? ' on' : '') + '" onclick="blRate(' + f.id + ',1)">🙂 그럴듯</button><button class="bl-rb' + (myR === 2 ? ' on' : '') + '" onclick="blRate(' + f.id + ',2)">💯 완전 말 돼</button>') +
-          (c1 || c2 ? '<span class="bl-rc">' + (c1 ? '🙂' + c1 : '') + (c2 ? ' 💯' + c2 : '') + '</span>' : '') + (f.pts ? '<span class="bl-rp">+' + f.pts + '점</span>' : '') + '</div>';
+        extra = '<div class="bl-rate"><span class="bl-bot">🤖 ' + BL_VERDICT[f.bot || 0] + '</span>' + (f.pts ? '<span class="bl-rp">+' + f.pts + '점</span>' : (f.bot ? '<span class="bl-rc">(이번 차례 최대치)</span>' : '')) + '</div>';
       }
       return '<div class="yg-m ' + (f.k === 'd' ? 'q' : 'a') + (mine ? ' mine' : '') + '"><span class="yg-who">' + (f.k === 'd' ? '🙈 ' : '') + nm + '</span><span class="yg-bub">' + esc(f.v) + '</span>' + extra + '</div>';
     }).join('');

@@ -465,7 +465,7 @@ if (document.getElementById('in-server').value) {
    예전엔 카드마다 따로 style.display를 껐다 켰다 해서, 새 온라인 전용 게임을 추가할 때마다
    "온라인 모드로 다시 보이게 하는 줄"을 깜빡하기 쉬웠습니다(실제로 findx가 이 버그를 겪었음).
    지금은 배열 하나로 관리해서 새 온라인 전용 게임은 이 배열에만 추가하면 됩니다. */
-var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-bomb', 'card-quiz', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-dobble', 'card-catch', 'card-wasd', 'card-yang', 'card-blind', 'card-five', 'card-land', 'card-wheelrace'];
+var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-bomb', 'card-quiz', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-dobble', 'card-catch', 'card-wasd', 'card-yang', 'card-blind', 'card-five', 'card-bell', 'card-rummi', 'card-land', 'card-wheelrace'];
 /* 반대로 혼자하기에서만 할 수 있는 게임 카드들 - 온라인에서는 숨깁니다.
    (2026-10-24: 혼자하기 모드는 영어 낱말 찾기 전용으로 정리 - 나머지 게임은 온라인에서만) */
 var SOLO_ONLY_CARD_IDS = ['card-ballz', 'card-codetype', 'card-blockpop', 'card-pzshop', 'card-bento', 'card-sudoku', 'card-wordsearch', 'card-stork', 'card-arrows', 'card-mermaid'];
@@ -571,7 +571,34 @@ function chooseMode(mode) {
    0번 고정이라 이 번호 매기기에서 제외합니다. */
 /* 카드 색: 보이는 순서대로 8가지 파스텔 색을 돌려가며 입혀서, 옆 카드끼리 색이 겹치지 않게 */
 var CARD_COLORS = ['#F2C744', '#6FC3DF', '#F2836B', '#B79CE8', '#6FC364', '#E89CC8', '#F2A65A', '#7FD8BE'];
+/* 같이하기: 카드에 필요 인원을 작게 적고, 적은 인원부터 정렬 (혼자하기로 돌아가면 원래 순서) */
+var CARD_PPL_EXTRA = { aquarium: [1, 10], stars: [1, 10], catnap: [1, 10], hamster: [1, 10], duckwalk: [1, 10] };
+function cardPeople(id) {
+  var g = id.replace('card-', ''), t = (typeof TBL_GAMES !== 'undefined' && TBL_GAMES[g]) ? [TBL_GAMES[g].min, TBL_GAMES[g].max] : CARD_PPL_EXTRA[g];
+  return t || null;
+}
+function arrangeGameCards(online) {
+  var grid = document.getElementById('card-grid'); if (!grid) return;
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.game-card'));
+  cards.forEach(function (c, i) { if (c.dataset.ord == null) c.dataset.ord = i; });
+  cards.forEach(function (c) {
+    var tag = c.querySelector('.game-ppl'), pp = online ? cardPeople(c.id) : null;
+    if (!pp) { if (tag) tag.remove(); return; }
+    if (!tag) { tag = document.createElement('small'); tag.className = 'game-ppl'; (c.querySelector('.game-card-top') || c).appendChild(tag); }
+    tag.textContent = pp[0] === pp[1] ? pp[0] + '명' : pp[0] + '~' + pp[1] + '명';
+  });
+  cards.sort(function (a, b) {
+    if (online) {
+      var pa = cardPeople(a.id), pb = cardPeople(b.id);
+      if (!pa !== !pb) return pa ? 1 : -1;   /* 채널처럼 인원 없는 건 맨 앞 */
+      if (pa && pb && (pa[0] !== pb[0] || pa[1] !== pb[1])) return pa[0] - pb[0] || pa[1] - pb[1];
+    }
+    return a.dataset.ord - b.dataset.ord;
+  });
+  cards.forEach(function (c) { grid.appendChild(c); });
+}
 function renumberGameCards() {
+  arrangeGameCards(playMode === 'online');
   var cards = document.querySelectorAll('#card-grid .game-card');
   var n = 1;
   var ci = 0;
@@ -610,7 +637,7 @@ function backToModeSelect() {
   playMode = null;
 }
 
-var ONLINE_ONLY_GAME_IDS = ['bomb', 'quiz', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'dobble', 'catch', 'wasd', 'yang', 'blind', 'five', 'land', 'wheelrace'];
+var ONLINE_ONLY_GAME_IDS = ['bomb', 'quiz', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'dobble', 'catch', 'wasd', 'yang', 'blind', 'five', 'bell', 'rummi', 'land', 'wheelrace'];
 var SOLO_ONLY_GAME_IDS = ['ballz', 'casino', 'codetype', 'blockpop', 'pzshop', 'bento', 'sudoku', 'wordsearch', 'stork', 'arrows', 'mermaid'];
 
 /* 온라인에서 방장이 게임을 골라 들어가면 멤버들은 카드에 있던 설명(게임 방법)을 볼 기회 없이
@@ -866,7 +893,7 @@ function enterGame(gameId) {
   }
   document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); });
   document.getElementById(gameId).classList.add('active');
-  var PILL_IDS = { sudoku: 'sd-room-pill', bomb: 'bm-room-pill', quiz: 'qz-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', dobble: 'db-room-pill', catch: 'cm-room-pill', wasd: 'wd-room-pill', yang: 'yg-room-pill', blind: 'bl-room-pill', five: 'fv-room-pill', omok: 'om-room-pill', land: 'ld-room-pill', bento: 'bt-room-pill', pzshop: 'ps-room-pill', blockpop: 'bp-room-pill', codetype: 'ct-room-pill', casino: 'cs-room-pill', ballz: 'bz-room-pill', wheelrace: 'wr-room-pill', aquarium: 'aq-room-pill', stars: 'st-room-pill', catnap: 'cn-room-pill', hamster: 'hm-room-pill', duckwalk: 'dw-room-pill' };
+  var PILL_IDS = { sudoku: 'sd-room-pill', bomb: 'bm-room-pill', quiz: 'qz-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', dobble: 'db-room-pill', catch: 'cm-room-pill', wasd: 'wd-room-pill', yang: 'yg-room-pill', blind: 'bl-room-pill', five: 'fv-room-pill', omok: 'om-room-pill', bell: 'hb-room-pill', rummi: 'rm-room-pill', land: 'ld-room-pill', bento: 'bt-room-pill', pzshop: 'ps-room-pill', blockpop: 'bp-room-pill', codetype: 'ct-room-pill', casino: 'cs-room-pill', ballz: 'bz-room-pill', wheelrace: 'wr-room-pill', aquarium: 'aq-room-pill', stars: 'st-room-pill', catnap: 'cn-room-pill', hamster: 'hm-room-pill', duckwalk: 'dw-room-pill' };
   var pillId = PILL_IDS[gameId];
   if (pillId && document.getElementById(pillId)) {
     document.getElementById(pillId).textContent = gameId === 'casino' ? '도박방' : (playMode === 'solo' ? '혼자 하기' : (me.room + ' 방'));
@@ -893,6 +920,8 @@ function enterGame(gameId) {
     else if (gameId === 'blind') startBlindGame();
     else if (gameId === 'five') startFiveGame();
     else if (gameId === 'omok') startOmokGame();
+    else if (gameId === 'bell') startBellGame();
+    else if (gameId === 'rummi') startRummiGame();
     else if (gameId === 'land') startLandGame();
     else if (gameId === 'bento') startBentoGame();
     else if (gameId === 'pzshop') startPizzaShop();
@@ -944,6 +973,8 @@ var GAME_ROOM_STATE_KEYS = {
   blind: ['blind'],
   five: ['five'],
   omok: ['omok'],
+  bell: ['bell'],
+  rummi: ['rummi'],
   land: ['land'],
   wheelrace: ['wheelrace'],
   baby: ['baby_round']
@@ -961,6 +992,8 @@ var GAME_PER_PLAYER_STATE_KEYS = {
   yang: 'yg_',
   blind: 'bl_',
   five: 'fv_',
+  bell: 'hb_',
+  rummi: 'rm_',
   land: 'ld_',
   wheelrace: 'wr_'
 };
@@ -1008,6 +1041,8 @@ function goHome() {
   stopBlindGame();
   stopFiveGame();
   stopOmokGame();
+  stopBellGame();
+  stopRummiGame();
   stopLandGame();
   if (typeof stopBentoGame === 'function') stopBentoGame();
   if (typeof stopPizzaShop === 'function') stopPizzaShop();
