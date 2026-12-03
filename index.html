@@ -34,6 +34,7 @@ window.addEventListener('load', function () {
 </script>
 </head>
 <body>
+<div id="boot-skel" aria-hidden="true"><div class="boot-inner"><i class="skb boot-title"></i><i class="skb boot-sub"></i><div class="boot-modes"><i class="skb boot-mode"></i><i class="skb boot-mode"></i><i class="skb boot-mode"></i><i class="skb boot-mode"></i></div><div class="sk-cards"><i class="skb sk-card"></i><i class="skb sk-card"></i><i class="skb sk-card"></i><i class="skb sk-card"></i><i class="skb sk-card"></i><i class="skb sk-card"></i></div></div></div>
 <div id="acc-gate" class="acc-gate">
   <div class="acc-gate-card">
     <h1>쉬는 시간 게임판</h1>
@@ -45,6 +46,7 @@ window.addEventListener('load', function () {
 
 <div id="home" class="view active">
   <div class="acc-chip" id="acc-chip">
+    <button class="nt-btn" id="nt-btn" onclick="ntOpen()" title="공지사항">📢<i class="nt-dot" id="nt-dot" style="display:none"></i></button>
     <button class="acc-chip-btn" id="acc-chip-btn" onclick="accMenu()">👤 로그인</button>
     <div class="acc-menu" id="acc-box" style="display:none"></div>
   </div>
@@ -284,6 +286,13 @@ window.addEventListener('load', function () {
           <div class="game-name">인어조림 만들기</div>
         </div>
         <div class="game-desc" id="desc-mermaid">인어를 잡아 냄비에 보글보글 인어조림을 만들어요!</div>
+      </button>
+      <button class="game-card" id="card-pharm" onclick="cardClicked('pharm')">
+        <div class="game-card-top">
+          <div class="game-icon">💊</div>
+          <div class="game-name">꼼꼼 약사</div>
+        </div>
+        <div class="game-desc" id="desc-pharm">막대로 알약을 쓱쓱 밀어서 색깔별 종이 위에 정리해요!</div>
       </button>
       <!-- 혼자하기 + 온라인 둘 다 -->
       <button class="game-card" id="card-baby" onclick="cardClicked('baby')">
@@ -787,6 +796,42 @@ window.addEventListener('load', function () {
     </div>
     <div class="mm-session" id="mm-session" style="display:none"></div>
     <div class="mm-stage" id="mm-stage"></div>
+  </div>
+</div>
+
+<div id="pharm" class="view">
+  <div class="wrap ph-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="ph-room-pill">혼자 하기</span>
+    </div>
+    <div id="ph-select">
+      <h2 class="game-heading">💊 꼼꼼 약사</h2>
+      <p class="game-sub">막대로 알약을 밀어서 같은 색 종이 위에 모두 올려요. 알약은 집을 수 없어요, 밀기만!</p>
+      <div class="diff-grid ph-lv-grid" id="ph-lv-grid"></div>
+    </div>
+    <div id="ph-game" style="display:none">
+      <div class="ph-top">
+        <button class="ph-icon-btn" onclick="startPharmGame()" title="단계 고르기">◀</button>
+        <button class="ph-icon-btn" onclick="phRestart()" title="처음부터 (R)">↻</button>
+        <div class="ph-top-mid">
+          <div class="ph-level" id="ph-level-label"></div>
+          <div class="ph-count-row"><span class="ph-count" id="ph-count"></span><span class="ph-time" id="ph-time"></span></div>
+          <div class="ph-progress"><div class="ph-progress-fill" id="ph-progress-fill"></div></div>
+        </div>
+        <button class="ph-icon-btn" id="ph-snd" onclick="phToggleSound()" title="소리">🔊</button>
+      </div>
+      <div class="ph-canvas-wrap" id="ph-canvas-wrap">
+        <canvas id="ph-canvas"></canvas>
+        <div class="ph-clear" id="ph-clear" style="display:none"></div>
+      </div>
+      <div class="ph-rot-row">
+        <button class="ph-rot" id="ph-rot-l">⟲ 왼쪽</button>
+        <button class="ph-rot" id="ph-rot-r">⟳ 오른쪽</button>
+      </div>
+      <div class="ph-help ph-help-pc">드래그로 막대 밀기 · <b>Q / E</b> 로 막대 돌리기 · 빨리 밀수록 세게 밀려요</div>
+      <div class="ph-help ph-help-mo">막대를 끌어서 밀기 · 두 손가락이나 버튼으로 돌리기</div>
+    </div>
   </div>
 </div>
 
@@ -1814,6 +1859,7 @@ window.addEventListener('load', function () {
 
 <!-- 게임 로직 파일: 공용 코드(core.js)를 먼저 불러온 뒤 각 게임 코드를 불러옵니다 -->
 <script src="data/sounds.js"></script>
+<script src="js/skeleton.js"></script>
 <script src="js/polish.js"></script>
 <script src="js/core.js"></script>
 <script src="js/chat.js"></script>
@@ -1827,6 +1873,8 @@ window.addEventListener('load', function () {
 <script src="js/baby.js"></script>
 <script src="js/stork.js"></script>
 <script src="js/arrows.js"></script>
+<script src="js/pharm.js"></script>
+<script src="js/notice.js"></script>
 <script src="js/mermaid.js"></script>
 <script src="js/gif-writer.js"></script>
 <script src="js/relay.js"></script>
