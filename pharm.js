@@ -6,8 +6,8 @@
 var PH = null, PH_RAF = null, PH_KEYS = {}, PH_AC = null;
 var PH_SUB = 6;                 /* 한 프레임에 물리 6번 (빠르게 밀어도 막대를 뚫고 지나가지 않게) */
 var PH_STEP_MAX = 7.5;          /* 물리 한 번에 막대가 움직일 수 있는 최대 거리 */
-var PH_VMAX = 0.9;              /* 알약 최고 속도 (물리 한 번마다) — 작을수록 덜 튕겨요 */
-var PH_VER = '12/3 15시 (안 튕기는 버전)';
+var PH_VMAX = 0.7;              /* 알약 최고 속도 (물리 한 번마다) — 작을수록 덜 튕겨요 */
+var PH_DAMP = 0.7;              /* 물리 한 번마다 남는 속도 비율 — 작을수록 막대에서 떨어지면 바로 멈춰요 */
 
 var PH_COLORS = [
   { n: '분홍', p: '#e79a9a', paper: '#e8a7a3' },
@@ -61,7 +61,7 @@ function phRenderLevels() {
       '<span class="diff-lv">' + (open ? lv : '🔒') + '</span><span class="diff-text"><span class="diff-name">' + c.name + (lv <= cl ? ' ✅' : '') + '</span>' +
       '<span class="diff-info">' + c.c + '색 · ' + c.n + '알 · ' + PH_SHAPE_NAME[c.shape] + (c.obs ? ' · 약병' : '') + (b ? ' · 최고 ' + phFmt(b) : '') + '</span></span></button>';
   }
-  g.innerHTML = html + '<div class="ph-ver" style="grid-column:1/-1;text-align:center;font-size:11px;color:#aaa;margin-top:6px">버전 ' + PH_VER + '</div>';
+  g.innerHTML = html;
 }
 function phFmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function phChoose(lv) {
@@ -208,8 +208,9 @@ function phNewStage(lv) {
   if (cfg.piles === 1) centers = [[WW / 2, WH / 2]];
   else if (cfg.piles === 2) centers = port ? [[WW / 2, WH * .36], [WW / 2, WH * .64]] : [[WW * .38, WH / 2], [WW * .62, WH / 2]];
   else centers = port ? [[WW * .4, WH * .32], [WW * .6, WH * .5], [WW * .4, WH * .68]] : [[WW * .34, WH * .42], [WW * .5, WH * .6], [WW * .66, WH * .42]];
-  var spread = Math.sqrt(nTot / cfg.piles) * PS * 6.6;
-  var placed = [], minD = PS * 10.5, made = 0, guard = 0;
+  var spread = Math.sqrt(nTot / cfg.piles) * PS * (cfg.shape === 'round' || cfg.shape === 'square' ? 7.4 : 9);
+  var longest = cfg.shape === 'round' || cfg.shape === 'square' ? 11.6 : 14.8;   /* 처음부터 겹쳐 있으면 튀어 나가니까 안 겹치게 */
+  var placed = [], minD = PS * longest, made = 0, guard = 0;
   var wrongLeft = cfg.wrong;
   while (made < nTot && guard++ < nTot * 400) {
     var ci = made % cfg.c, px, py;
@@ -482,8 +483,10 @@ function phLoop() {
          (막대 앞 알약은 속도가 아니라 막대에 밀려서 같이 움직여요) */
       for (var j = 0; j < PH.pills.length; j++) {
         var pb = PH.pills[j].body, v = pb.velocity, sp = Math.hypot(v.x, v.y);
-        if (sp > PH_VMAX) M.Body.setVelocity(pb, { x: v.x / sp * PH_VMAX, y: v.y / sp * PH_VMAX });
-        if (Math.abs(pb.angularVelocity) > 0.04) M.Body.setAngularVelocity(pb, pb.angularVelocity > 0 ? 0.04 : -0.04);
+        var k2 = PH_DAMP * (sp > PH_VMAX ? PH_VMAX / sp : 1);
+        if (sp > 0.001) M.Body.setVelocity(pb, { x: v.x * k2, y: v.y * k2 });
+        var av = pb.angularVelocity * PH_DAMP; if (av > 0.03) av = 0.03; if (av < -0.03) av = -0.03;
+        M.Body.setAngularVelocity(pb, av);
       }
     }
     if (!moved) { s.vx = 0; s.vy = 0; }
