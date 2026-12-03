@@ -159,7 +159,7 @@ function cloudAccRender() {
   if (gate) gate.style.display = on ? 'flex' : 'none';
   if (on && gbox) {
     gbox.innerHTML = !CLOUD.ready || (CLOUD.user && !CLOUD.profile && !CLOUD.recovery)
-      ? '<div class="acc-form cl-form cl-loading"><span class="cl-spin"></span> ' + (CLOUD.msg ? cloudEsc(CLOUD.msg) : '로그인 정보를 확인하는 중…') + '</div>' +
+      ? '<div class="acc-form cl-form cl-loading cl-skel">' + (typeof skel === 'function' ? skel('form') : '<span class="cl-spin"></span>') + '<div class="cl-skel-msg">' + (CLOUD.msg ? cloudEsc(CLOUD.msg) : '로그인 정보를 확인하는 중…') + '</div></div>' +
         (CLOUD.user ? '<div class="acc-foot"><button onclick="cloudLogout(true)">다른 계정으로 로그인</button></div>' : '')
       : cloudFormHtml(false) + '<div class="acc-foot"><a class="cl-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></div>';
     if (box) { box.innerHTML = ''; box.style.display = 'none'; }
@@ -178,6 +178,7 @@ function cloudAccRender() {
       /* 🔧 관리자 (자세히): 원래 있던 관리자 창 — 현황 · 사용자 · 방 · 기록 · 백업/복원 · 관리자 모드 (관리자 비밀번호로 들어가요) */
       '<button class="acc-menu-item" onclick="accAdminOpen(true)">🔧 관리자 (자세히)</button>' +
       (p.is_admin ? '<button class="acc-menu-item" onclick="pfOpen(\'admin\');pfAdminLoad()">👥 회원 관리 (분필 · 정지)</button>' +
+       '<button class="acc-menu-item" onclick="accAdminOpenTab(\'notice\')">📢 공지 · 전체 메시지</button>' +
         '<button class="acc-menu-item" onclick="adminModeSet(' + (!ADMIN_MODE) + ');accRender()">🛠 관리자 모드 ' + (ADMIN_MODE ? '끄기' : '켜기') + '</button>' : '') +
       '<button class="acc-menu-item" onclick="cloudLogout()">🚪 로그아웃</button>';
   }
@@ -703,7 +704,7 @@ function pfPhotoDel() { if (confirm('프로필 사진을 지울까요?')) pfUpda
 /* 🏅 배지 */
 function pfBadgeHtml() {
   var got = {}; CLOUD.ach.forEach(function (a) { got[a.badge_id] = a.earned_at; });
-  if (!CLOUD.badges.length) return '<div class="acc-admin-empty">불러오는 중…</div>';
+  if (!CLOUD.badges.length) return (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
   var list = CLOUD.badges.filter(function (b) { return b.id !== 'shop_1' && b.id !== 'shop_5'; });   /* 꾸미기 상점이 없어서 뺐어요 */
   return '<div class="pf-sec"><h3>모은 배지 ' + list.filter(function (b) { return got[b.id]; }).length + ' / ' + list.length + '</h3><div class="pf-badges">' +
     list.map(function (b) {
@@ -721,7 +722,7 @@ function pfLoadLog() {
   ]).then(function (rs) { CLOUD.ledger = rs[0].data || []; CLOUD.purchases = rs[1].data || []; pfRender(); }).catch(function (e) { pfMsg(cloudErr(e)); });
 }
 function pfLogHtml() {
-  if (!CLOUD.ledger) return '<div class="acc-admin-empty">불러오는 중…</div>';
+  if (!CLOUD.ledger) return (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
   var name = function (id) { var it = CLOUD.items.filter(function (i) { return i.id === id; })[0]; return it ? it.name : id; };
   return '<div class="pf-sec"><h3>🖍️ 분필 받고 쓴 기록 (최근 80개)</h3>' + (CLOUD.q.length ? '<div class="acc-hint">⏳ 아직 서버로 보내는 중인 기록 ' + CLOUD.q.length + '개</div>' : '') +
     '<div class="pf-log">' + (CLOUD.ledger.length ? CLOUD.ledger.map(function (l) {
@@ -779,7 +780,7 @@ function pfAdminHtml() {
   var list = CLOUD.adminList;
   return '<div class="pf-sec"><div class="pf-row" style="justify-content:space-between"><span>🛠 <b>관리자 모드</b> · 켜면 힐링 공간의 별 · 물고기 · 고양이를 누구 것이든 지울 수 있어요</span><button class="btn ' + (ADMIN_MODE ? 'btn-primary' : 'btn-ghost') + '" onclick="adminModeSet(' + (!ADMIN_MODE) + ');pfRender()">' + (ADMIN_MODE ? '끄기' : '켜기') + '</button></div></div>' +
     '<div class="pf-sec"><div class="pf-row"><input id="pf-aq" placeholder="닉네임 · 이메일 검색" value="' + cloudEsc(CLOUD.adminQ || '') + '" onkeydown="if(event.key===\'Enter\'){CLOUD.adminQ=this.value.trim();pfAdminLoad()}"><button class="btn btn-ghost" onclick="CLOUD.adminQ=cloudVal(\'pf-aq\').trim();pfAdminLoad()">찾기</button></div>' +
-    (!list ? '<div class="acc-admin-empty">불러오는 중…</div>' : '<div class="acc-admin-list">' + list.map(function (u) {
+    (!list ? (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>') : '<div class="acc-admin-list">' + list.map(function (u) {
       return '<div class="acc-admin-row"><div class="acc-admin-who"><b>' + cloudEsc(u.nickname) + (u.is_admin ? ' 👑' : '') + (u.banned ? ' 🚫' : '') + '</b><small>' + cloudEsc(u.email || '') + ' · Lv.' + u.level + ' · 가입 ' + accDay(u.created_at) + '</small></div>' +
         '<div class="acc-admin-coins">' + CHALK_IMG + ' <b>' + accNum(u.coins) + '</b></div>' +
         '<div class="acc-admin-act"><input class="acc-admin-num" type="number" min="0" id="pfa-' + u.id + '" placeholder="분필"><button class="acc-btn" onclick="pfAdminCoins(\'' + u.id + '\')">분필 정하기</button>' +

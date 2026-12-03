@@ -16,11 +16,30 @@ function skLocal() { try { var d = JSON.parse(localStorage.getItem(SK_LOCAL) || 
 function skLocalSave(d) { try { localStorage.setItem(SK_LOCAL, JSON.stringify(d)); } catch (e) {} }
 function skServer() { return (typeof cloudServerUrl !== 'undefined' && cloudServerUrl) || (typeof loadSavedServerUrl === 'function' ? normalizeServerUrl(loadSavedServerUrl()) : ''); }
 function skUrl() { return skServer() + '/api/state?room=_stars_&game=sky'; }
+var SK_REMOVED = [];   /* 지운 별 목록 (모두에게서 지워지도록 서버에 같이 저장) */
 function skFetch() {
   if (!skServer()) return Promise.resolve(null);
-  return fetch(skUrl(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j ? ((j.data && j.data.wishes) || []) : null; }).catch(function () { return null; });
+  return fetch(skUrl(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j) return null;
+    SK_REMOVED = (j.data && j.data.removed) || [];
+    var gone = {}; SK_REMOVED.forEach(function (id) { gone[id] = 1; });
+    return ((j.data && j.data.wishes) || []).filter(function (w) { return w && !gone[w.id]; });
+  }).catch(function () { return null; });
 }
-function skPut(list) { return fetch(skUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wishes: list.slice(-SK_MAX), t: Date.now() }) }); }
+function skPut(list, removeIds) {
+  var rem = SK_REMOVED.slice(); (removeIds || []).forEach(function (id) { if (rem.indexOf(id) < 0) rem.push(id); });
+  SK_REMOVED = rem.slice(-600);
+  var gone = {}; SK_REMOVED.forEach(function (id) { gone[id] = 1; });
+  return fetch(skUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wishes: list.filter(function (w) { return !gone[w.id]; }).slice(-SK_MAX), removed: SK_REMOVED, t: Date.now() }) });
+}
+/* 서버에서 지워진 별은 내 기기에 남아 있던 것도 지워요 */
+function skDropRemoved(L) {
+  if (!SK_REMOVED.length) return L;
+  var gone = {}; SK_REMOVED.forEach(function (id) { gone[id] = 1; });
+  var n = L.wishes.length; L.wishes = L.wishes.filter(function (w) { return !gone[w.id]; });
+  if (L.wishes.length !== n) skLocalSave(L);
+  return L;
+}
 
 function startStarsNight() {
   stopStarsNight();
@@ -75,7 +94,7 @@ function skSync() {
   skFetch().then(function (server) {
     if (!SK) return;
     SK.online = server !== null;
-    var L = skLocal(), seen = {}, out = [];
+    var L = server !== null ? skDropRemoved(skLocal()) : skLocal(), seen = {}, out = [];
     (server || []).concat(L.wishes).forEach(function (w) { if (w && w.id && !seen[w.id] && !L.hidden[w.id]) { seen[w.id] = 1; out.push(w); } });
     var openId = SK.open && SK.open.w.id;
     SK.wishes = out.map(function (w) { w.mine = w.owner === SK.owner; return w; });
@@ -146,14 +165,14 @@ function skAdminRemove(id) {
   if (!confirm('관리자: 이 별을 모두의 하늘에서 지울까요?')) return;
   skClose(); SK.wishes = SK.wishes.filter(function (w) { return w.id !== id; });
   if (!skServer()) return;
-  skFetch().then(function (list) { if (list) return skPut(list.filter(function (w) { return w.id !== id; })); }).then(skSync);
+  skFetch().then(function (list) { if (list) return skPut(list.filter(function (w) { return w.id !== id; }), [id]); }).then(skSync);
 }
 function skHide(id) { var L = skLocal(); L.hidden[id] = 1; skLocalSave(L); skClose(); skSync(); }
 function skRemove(id) {
   if (!confirm('이 별을 하늘에서 지울까요?')) return;
   var L = skLocal(); L.wishes = L.wishes.filter(function (w) { return w.id !== id; }); skLocalSave(L); skClose();
   if (!skServer()) { skSync(); return; }
-  skFetch().then(function (list) { if (list) return skPut(list.filter(function (w) { return !(w.id === id && w.owner === SK.owner); })); }).then(skSync);
+  skFetch().then(function (list) { if (list) return skPut(list.filter(function (w) { return !(w.id === id && w.owner === SK.owner); }), [id]); }).then(skSync);
 }
 
 function skStep(dt) {

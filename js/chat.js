@@ -74,7 +74,7 @@ function chatBubbleInner(m) {
       var iw = m.iw || (cached && cached.iw), ih = m.ih || (cached && cached.ih);
       var ratio = iw && ih ? ' style="aspect-ratio:' + iw + '/' + ih + '"' : '';
       return '<div class="cmsg-img' + (ratio ? ' sized' : '') + '" data-fid="' + esc(m.fileId) + '"' + ratio + '>' +
-        (cached ? '<img src="' + cached.data + '" alt="' + esc(m.fname) + '" />' : '<div class="cmsg-img-loading">🖼️ 사진 불러오는 중...</div>') +
+        (cached ? '<img src="' + cached.data + '" alt="' + esc(m.fname) + '" />' : '<div class="cmsg-img-loading">' + (typeof skel === 'function' ? skel('block') : '🖼️ 사진 불러오는 중...') + '</div>') +
         '</div>';
     }
     return '<button type="button" class="cmsg-file" data-fid="' + esc(m.fileId) + '">' +

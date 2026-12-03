@@ -27,16 +27,29 @@ function aqServer() {
   return u || '';
 }
 function aqUrl() { return aqServer() + '/api/state?room=_aquarium_&game=fishtank'; }
+var AQ_REMOVED = [];   /* 지운 물고기 목록 (모두에게서 지워지도록 서버에 같이 저장) */
 function aqFetch() {
   if (!aqServer()) return Promise.resolve(null);
-  return fetch(aqUrl(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.data && j.data.fish) ? j.data.fish : (j ? [] : null); }).catch(function () { return null; });
+  return fetch(aqUrl(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j) return null;
+    AQ_REMOVED = (j.data && j.data.removed) || [];
+    var gone = {}; AQ_REMOVED.forEach(function (id) { gone[id] = 1; });
+    return ((j.data && j.data.fish) || []).filter(function (f) { return f && !gone[f.id]; });
+  }).catch(function () { return null; });
 }
-function aqPut(list) {
-  return fetch(aqUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fish: list.slice(-AQ_MAX), t: Date.now() }) });
+function aqPut(list, removeIds) {
+  var rem = AQ_REMOVED.slice(); (removeIds || []).forEach(function (id) { if (rem.indexOf(id) < 0) rem.push(id); });
+  AQ_REMOVED = rem.slice(-600);
+  var gone = {}; AQ_REMOVED.forEach(function (id) { gone[id] = 1; });
+  return fetch(aqUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fish: list.filter(function (f) { return !gone[f.id]; }).slice(-AQ_MAX), removed: AQ_REMOVED, t: Date.now() }) });
 }
-/* 서버 목록 + 내 기기 목록 합치기 (같은 id는 하나만) */
+/* 서버 목록 + 내 기기 목록 합치기 (같은 id는 하나만, 지워진 건 빼고) */
 function aqMerge(server) {
   var L = aqLocal(), seen = {}, out = [];
+  if (server !== null && AQ_REMOVED.length) {
+    var gone = {}; AQ_REMOVED.forEach(function (id) { gone[id] = 1; });
+    var n = L.fish.length; L.fish = L.fish.filter(function (f) { return !gone[f.id]; }); if (L.fish.length !== n) aqLocalSave(L);
+  }
   (server || []).concat(L.fish).forEach(function (f) { if (f && f.id && !seen[f.id] && !(L.hidden || {})[f.id]) { seen[f.id] = 1; out.push(f); } });
   return out;
 }
@@ -207,7 +220,7 @@ function aqRemove(id) {
   var L = aqLocal(); L.fish = L.fish.filter(function (f) { return f.id !== id; }); aqLocalSave(L);
   document.getElementById('aq-pop').style.display = 'none';
   if (!aqServer()) { aqSync(true); return; }
-  aqFetch().then(function (list) { if (list) return aqPut(list.filter(function (f) { return !(f.id === id && f.owner === AQ.owner); })); }).then(function () { aqSync(true); });
+  aqFetch().then(function (list) { if (list) return aqPut(list.filter(function (f) { return !(f.id === id && f.owner === AQ.owner); }), [id]); }).then(function () { aqSync(true); });
 }
 
 /* 🛠 관리자: 누구의 물고기든 모두의 수조에서 지워요 */
@@ -217,7 +230,7 @@ function aqAdminRemove(id) {
   document.getElementById('aq-pop').style.display = 'none';
   AQ.swim = AQ.swim.filter(function (s) { return s.f.id !== id; });
   if (!aqServer()) return;
-  aqFetch().then(function (list) { if (list) return aqPut(list.filter(function (f) { return f.id !== id; })); }).then(function () { aqSync(true); });
+  aqFetch().then(function (list) { if (list) return aqPut(list.filter(function (f) { return f.id !== id; }), [id]); }).then(function () { aqSync(true); });
 }
 
 /* ---------- 수조 ---------- */

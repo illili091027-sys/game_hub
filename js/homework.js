@@ -433,7 +433,7 @@ function pjRenderEditor(force) {
   var deck = PJ.deck;
   var titleIn = document.getElementById('pj-deck-title');
   if (!deck) {
-    document.getElementById('pj-canvas').innerHTML = '<div class="pj-empty">불러오는 중...</div>';
+    document.getElementById('pj-canvas').innerHTML = typeof skel === 'function' ? skel('cards', 4) : '<div class="pj-empty">불러오는 중...</div>';
     return;
   }
   if (document.activeElement !== titleIn) titleIn.value = deck.title || '';

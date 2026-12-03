@@ -180,12 +180,12 @@ function accRenderAdmin() {
     var k = document.getElementById('acc-adminkey'); if (k) k.focus();
     return;
   }
-  var tabs = [['dash', '📊 현황'], ['users', '👥 사용자'], ['rooms', '🏠 방'], ['log', '📜 기록']];
+  var tabs = [['dash', '📊 현황'], ['users', '👥 사용자'], ['rooms', '🏠 방'], ['notice', '📢 공지 · 메시지'], ['log', '📜 기록']];
   h += '<div class="acc-atabs">' + tabs.map(function (t) {
     return '<button class="' + (tab === t[0] ? 'on' : '') + '" onclick="accAdminTab(\'' + t[0] + '\')">' + t[1] + '</button>';
   }).join('') + '</div>';
   h += '<div class="acc-msg" id="acc-admin-msg">' + esc(ACC.msg) + '</div>';
-  h += '<div class="acc-admin-body">' + (tab === 'users' ? accAdminViewUsers() : tab === 'rooms' ? accAdminViewRooms() : tab === 'log' ? accAdminViewLog() : accAdminViewDash()) + '</div>';
+  h += '<div class="acc-admin-body">' + (tab === 'users' ? accAdminViewUsers() : tab === 'notice' ? accAdminViewNotice() : tab === 'rooms' ? accAdminViewRooms() : tab === 'log' ? accAdminViewLog() : accAdminViewDash()) + '</div>';
   m.innerHTML = h + '</div>';
 }
 function accHtmlForm(closable) {
@@ -286,6 +286,7 @@ function accAdminOpen(v) {
   if (!v) { ACC.adminKey = ''; accAdminStopTimer(); }
   accRender();
 }
+function accAdminOpenTab(t) { accAdminOpen(true); ACC.adminTab = t; accRender(); if (ACC.adminOk) accAdminRefresh(); }
 function accAdminEnter() {
   var sv = document.getElementById('acc-adminsrv');
   if (sv && sv.value.trim()) { try { localStorage.setItem('gamehub_admin_server', accNorm(sv.value.trim())); } catch (e) {} }
@@ -296,7 +297,7 @@ function accAdminEnter() {
   accAdminCall('/api/admin/search', {}).then(function (j) {
     if (!j) return;
     ACC.adminOk = true; ACC.adminRes = j.users || []; ACC.adminTotal = j.total;
-    ACC.adminTab = 'dash'; ACC.msg = '';
+    ACC.adminTab = ACC.adminTab || 'dash'; ACC.msg = '';
     accAdminStartTimer();
     accAdminRefresh();
   });
@@ -324,6 +325,7 @@ function accAdminTab(t) {
 function accAdminRefresh(silent) {
   var t = ACC.adminTab || 'dash';
   if (t === 'users') return accAdminLoad(silent);
+  if (t === 'notice') { if (silent) return; return accAdminNoticeLoad(); }
   var path = t === 'rooms' ? '/api/admin/rooms' : t === 'log' ? '/api/admin/log' : '/api/admin/stats';
   return accAdminCall(path, {}, silent).then(function (j) {
     if (!j) return;
@@ -370,7 +372,7 @@ function accTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.g
 /* ----- 📊 현황 ----- */
 function accAdminViewDash() {
   var s = ACC.adminStats;
-  if (!s) return '<div class="acc-admin-empty">불러오는 중…</div>';
+  if (!s) return (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
   function card(label, val, sub) { return '<div class="acc-stat"><small>' + label + '</small><b>' + val + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; }
   var h = '<div class="acc-stats">' +
     card('전체 사용자', accNum(s.users), '최대 ' + accNum(s.maxUsers) + '명') +
@@ -511,7 +513,7 @@ function accAdminDelete(id) {
 /* ----- 🏠 방 ----- */
 function accAdminViewRooms() {
   var list = ACC.adminRooms;
-  if (!list) return '<div class="acc-admin-empty">불러오는 중…</div>';
+  if (!list) return (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
   if (!list.length) return '<div class="acc-admin-empty">지금 열려 있는 방이 없어요</div>';
   return '<div class="acc-admin-list">' + list.map(function (r) {
     var live = r.players.filter(function (p) { return !p.away; }).length;
@@ -529,7 +531,7 @@ function accAdminCloseRoom(code) {
 /* ----- 📜 기록 ----- */
 function accAdminViewLog() {
   var list = ACC.adminLog;
-  if (!list) return '<div class="acc-admin-empty">불러오는 중…</div>';
+  if (!list) return (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
   if (!list.length) return '<div class="acc-admin-empty">아직 관리자 작업 기록이 없어요</div>';
   return '<div class="acc-admin-list">' + list.map(function (e) {
     return '<div class="acc-logrow"><span class="acc-logt">' + accTime(e.t) + '</span><b>' + esc(e.a) + '</b>' +
@@ -600,3 +602,55 @@ function accLogout() {
 
 /* Supabase를 쓰면(cloud-config.js) 계정은 cloud.js가 맡아요 */
 (function () { if (window.CLOUD_CONFIG && CLOUD_CONFIG.url && CLOUD_CONFIG.anonKey) return; accLoadAuth(); accRender(); if (ACC.token) accPull(); })();
+
+
+/* ---------- 📢 공지 · 전체 메시지 (관리자) ---------- */
+function accAdminNoticeLoad() {
+  var sv = accServer(), h = {}; if (/ngrok/i.test(sv)) h['ngrok-skip-browser-warning'] = '1';
+  return fetch(sv + '/api/notice', { cache: 'no-store', headers: h }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    ACC.adminNotice = j || { notice: null, notices: [] };
+    if ((ACC.adminTab || '') === 'notice') accRender();
+  }).catch(function () { ACC.adminNotice = { notice: null, notices: [], err: true }; accRender(); });
+}
+function accAdminViewNotice() {
+  var d = ACC.adminNotice;
+  if (!d) return typeof skel === 'function' ? skel('list', 3) : (typeof skel === 'function' ? skel('list', 4) : '<div class="acc-admin-empty">불러오는 중…</div>');
+  var cur = d.notice, h = '';
+  h += '<div class="acc-nt-sec"><b>📣 전체 메시지</b><small>지금 접속한 모두에게 바로 떠요 (20초 안에)</small>' +
+    (cur ? '<div class="acc-nt-cur"><span class="acc-pill">' + (cur.level === 'important' ? '중요' : '일반') + '</span> ' + esc(cur.text) +
+      '<small>' + (cur.until ? ' · ' + accTime(cur.until) + '까지' : ' · 내릴 때까지') + '</small><button class="btn btn-ghost" onclick="accAdminBroadcastClear()">내리기</button></div>' : '<div class="acc-nt-none">지금 떠 있는 메시지 없음</div>') +
+    '<textarea id="acc-bc-text" maxlength="300" rows="2" placeholder="모두에게 보낼 메시지 (300자)"></textarea>' +
+    '<div class="acc-nt-row"><select id="acc-bc-min"><option value="10">10분 동안</option><option value="60" selected>1시간 동안</option><option value="1440">하루 동안</option><option value="0">내릴 때까지</option></select>' +
+    '<select id="acc-bc-lv"><option value="normal">일반 (위쪽 띠)</option><option value="important">중요 (가운데 창)</option></select>' +
+    '<button class="btn btn-primary" onclick="accAdminBroadcast()">📣 보내기</button></div></div>';
+  h += '<div class="acc-nt-sec"><b>📢 공지사항</b><small>홈 오른쪽 위 📢 에 올라가고, 안 읽은 사람에겐 빨간 점이 떠요</small>' +
+    '<input id="acc-nt-title" maxlength="60" placeholder="공지 제목" value="' + esc(ACC.ntEdit ? ACC.ntEdit.title : '') + '" />' +
+    '<textarea id="acc-nt-text" maxlength="2000" rows="4" placeholder="공지 내용">' + esc(ACC.ntEdit ? ACC.ntEdit.text : '') + '</textarea>' +
+    '<div class="acc-nt-row"><label class="acc-nt-chk"><input type="checkbox" id="acc-nt-pin"' + (ACC.ntEdit && ACC.ntEdit.pin ? ' checked' : '') + '> 📌 맨 위에 고정</label>' +
+    (ACC.ntEdit ? '<button class="btn btn-ghost" onclick="ACC.ntEdit=null;accRender()">취소</button><button class="btn btn-primary" onclick="accAdminNoticeSave()">고치기</button>' : '<button class="btn btn-primary" onclick="accAdminNoticeSave()">공지 올리기</button>') + '</div>' +
+    '<div class="acc-admin-list">' + ((d.notices || []).length ? d.notices.map(function (n) {
+      return '<div class="acc-logrow"><span class="acc-logt">' + accTime(n.at) + '</span>' + (n.pin ? '📌 ' : '') + '<b>' + esc(n.title) + '</b><span class="hw-spacer"></span>' +
+        '<button class="btn btn-ghost" onclick="accAdminNoticePin(\'' + n.id + '\')">' + (n.pin ? '고정 풀기' : '고정') + '</button>' +
+        '<button class="btn btn-ghost" onclick="accAdminNoticeEdit(\'' + n.id + '\')">고치기</button>' +
+        '<button class="btn btn-ghost" onclick="accAdminNoticeDel(\'' + n.id + '\')">지우기</button></div>';
+    }).join('') : '<div class="acc-admin-empty">아직 공지가 없어요</div>') + '</div></div>';
+  return h;
+}
+function accAdminNoticeDone(j, msg) { if (!j) return; accSetMsg(msg); accAdminNoticeLoad(); if (typeof ntFetch === 'function') ntFetch(); }
+function accAdminBroadcast() {
+  var t = (document.getElementById('acc-bc-text').value || '').trim(); if (!t) { accSetMsg('메시지를 적어 주세요'); return; }
+  accAdminCall('/api/admin/broadcast', { text: t, minutes: +document.getElementById('acc-bc-min').value, level: document.getElementById('acc-bc-lv').value })
+    .then(function (j) { accAdminNoticeDone(j, '📣 모두에게 보냈어요'); });
+}
+function accAdminBroadcastClear() { accAdminCall('/api/admin/broadcast', { clear: true }).then(function (j) { accAdminNoticeDone(j, '메시지를 내렸어요'); }); }
+function accAdminNoticeSave() {
+  var title = (document.getElementById('acc-nt-title').value || '').trim(), text = (document.getElementById('acc-nt-text').value || '').trim();
+  if (!title) { accSetMsg('공지 제목을 적어 주세요'); return; }
+  var body = { title: title, text: text, pin: document.getElementById('acc-nt-pin').checked };
+  if (ACC.ntEdit) body.id = ACC.ntEdit.id;
+  var editing = !!ACC.ntEdit;
+  accAdminCall('/api/admin/notices', body).then(function (j) { if (j) ACC.ntEdit = null; accAdminNoticeDone(j, editing ? '공지를 고쳤어요' : '📢 공지를 올렸어요'); });
+}
+function accAdminNoticeEdit(id) { var n = ((ACC.adminNotice || {}).notices || []).find(function (x) { return x.id === id; }); if (!n) return; ACC.ntEdit = { id: n.id, title: n.title, text: n.text || '', pin: !!n.pin }; accRender(); }
+function accAdminNoticeDel(id) { if (!confirm('이 공지를 지울까요?')) return; accAdminCall('/api/admin/notices', { action: 'del', id: id }).then(function (j) { accAdminNoticeDone(j, '공지를 지웠어요'); }); }
+function accAdminNoticePin(id) { accAdminCall('/api/admin/notices', { action: 'pin', id: id }).then(function (j) { accAdminNoticeDone(j, '바꿨어요'); }); }
