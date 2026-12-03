@@ -5,9 +5,10 @@
    ============================================================ */
 var PH = null, PH_RAF = null, PH_KEYS = {}, PH_AC = null;
 var PH_SUB = 6;                 /* 한 프레임에 물리 6번 (빠르게 밀어도 막대를 뚫고 지나가지 않게) */
+var PH_EASE_MS = 60;             /* 막대가 손가락을 따라가는 부드러움 (ms, 클수록 더 미끄러지듯) */
 var PH_STEP_MAX = 7.5;          /* 물리 한 번에 막대가 움직일 수 있는 최대 거리 */
-var PH_VMAX = 0.7;              /* 알약 최고 속도 (물리 한 번마다) — 작을수록 덜 튕겨요 */
-var PH_DAMP = 0.7;              /* 물리 한 번마다 남는 속도 비율 — 작을수록 막대에서 떨어지면 바로 멈춰요 */
+var PH_VMAX = 0.6;              /* 알약 최고 속도 (물리 한 번마다) — 작을수록 덜 튕겨요 */
+var PH_DAMP = 0.9;              /* 물리 한 번마다 남는 속도 비율 — 작을수록 막대에서 떨어지면 바로 멈춰요 */
 
 var PH_COLORS = [
   { n: '분홍', p: '#e79a9a', paper: '#e8a7a3' },
@@ -249,7 +250,7 @@ function phNewStage(lv) {
     if (!best || cost < best[2]) best = [cx2, cy2, cost];
   }
   var sx = best ? best[0] : WW / 2, sy = best ? best[1] : WH - 60;
-  var sc = M.Bodies.rectangle(sx, sy, sl2, sw, { isStatic: true, chamfer: { radius: 5 }, friction: 0.08 });
+  var sc = M.Bodies.rectangle(sx, sy, sl2, sw, { isStatic: true, isSensor: true, chamfer: { radius: 5 } });   /* 막대 밀기는 phPush 가 직접 해요 (더 부드럽게) */
   M.Composite.add(world, sc);
   PH.sc = { body: sc, L: sl2, T: sw, x: sx, y: sy, a: 0, tx: sx, ty: sy, ta: 0, vx: 0, vy: 0 };
   /* 소리용 충돌 감지 */
@@ -469,13 +470,17 @@ function phLoop() {
   PH.scrapeAmt = 0;
   var moved = 0;
   if (!PH.done) {
+    /* 막대는 손가락을 부드럽게 따라가요 (한 프레임 이동량을 물리 6번에 고르게 나눠서 → 끊김 없이) */
+    var nowT = performance.now(), dtf = Math.min(50, nowT - (PH.lastT || nowT - 16)); PH.lastT = nowT;
+    var ease = 1 - Math.exp(-dtf / PH_EASE_MS);   /* 화면 주사율(60·120·144Hz)과 상관없이 똑같이 부드럽게 */
+    var fdx = (s.tx - s.x) * ease, fdy = (s.ty - s.y) * ease, fd = Math.hypot(fdx, fdy), fmax = PH_STEP_MAX * PH_SUB;
+    if (fd > fmax) { fdx *= fmax / fd; fdy *= fmax / fd; fd = fmax; }
+    if (fd < 0.05) { fdx = 0; fdy = 0; fd = 0; }
+    var fda = (s.ta - s.a) * Math.min(1, ease * 1.4); if (fda > 0.12) fda = 0.12; if (fda < -0.12) fda = -0.12;
     for (var i = 0; i < PH_SUB; i++) {
-      var dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy);
-      var stepD = Math.min(dist, PH_STEP_MAX);
-      var nx = s.x + (dist > 0 ? dx / dist * stepD : 0), ny = s.y + (dist > 0 ? dy / dist * stepD : 0);
-      var da = s.ta - s.a, stepA = Math.max(-0.03, Math.min(0.03, da));
-      s.vx = nx - s.x; s.vy = ny - s.y; moved += stepD;
-      s.x = nx; s.y = ny; s.a += stepA;
+      s.vx = fdx / PH_SUB; s.vy = fdy / PH_SUB; moved += fd / PH_SUB;
+      s.x += s.vx; s.y += s.vy; s.a += fda / PH_SUB;
+      phPush(s.x - s.vx, s.y - s.vy, s.a - fda / PH_SUB, s.x, s.y, s.a);
       M.Body.setPosition(b, { x: s.x, y: s.y }, true);
       M.Body.setAngle(b, s.a, true);
       M.Engine.update(PH.engine, 1000 / 60 / PH_SUB);
@@ -510,6 +515,38 @@ function phLoop() {
   if (PH.started && !PH.done) PH.time = (performance.now() - PH.t0) / 1000;
   if (PH.frame % 15 === 0) phHud();
   phDraw();
+}
+/* 막대가 알약을 밀어요: 막대에 겹친 알약을 막대 바깥면으로 딱 붙여서 같이 스윽 움직이게 */
+function phPush(ox, oy, oa, nx, ny, na) {
+  var M = Matter, L = PH.sc.L / 2, T = PH.sc.T / 2, PS = PH.PS;
+  var oc = Math.cos(oa), os = Math.sin(oa), c = Math.cos(na), s = Math.sin(na);
+  var hits = 0;
+  for (var i = 0; i < PH.pills.length; i++) {
+    var p = PH.pills[i], b = p.body, px = b.position.x, py = b.position.y;
+    var dx = px - nx, dy = py - ny;
+    if (dx * dx + dy * dy > (L + 30) * (L + 30)) continue;
+    var u = dx * c + dy * s, v = -dx * s + dy * c;
+    /* 알약이 막대 쪽으로 얼마나 두꺼운지 (돌아간 모양까지 계산) */
+    var d = PH_DIM[p.shape], hw = d[0] * PS / 2, hh = d[1] * PS / 2, rel = b.angle - na;
+    if (p.shape === 'round') { hw = hh = 5.3 * PS; }
+    var sup = Math.abs(Math.sin(rel)) * hw + Math.abs(Math.cos(rel)) * hh;
+    var supU = Math.abs(Math.cos(rel)) * hw + Math.abs(Math.sin(rel)) * hh;
+    if (Math.abs(u) > L + supU * 0.6) continue;
+    var lim = T + sup;
+    if (Math.abs(v) >= lim) continue;
+    /* 막대가 움직이기 전엔 어느 쪽에 있었는지 */
+    var odx = px - ox, ody = py - oy, ov = -odx * os + ody * oc;
+    var side = ov === 0 ? (v >= 0 ? 1 : -1) : (ov > 0 ? 1 : -1);
+    var nv = side * lim;
+    var tx = nx + u * c - nv * s, ty = ny + u * s + nv * c;
+    var mvx = tx - px, mvy = ty - py;
+    M.Body.setPosition(b, { x: tx, y: ty }, false);
+    /* 막대가 미는 방향 속도만 넘겨줘요 (튕기지 않게 그대로) */
+    var vel = b.velocity, nX = -s * side, nY = c * side, vn = vel.x * nX + vel.y * nY, push = mvx * nX + mvy * nY;
+    if (push > vn) M.Body.setVelocity(b, { x: vel.x + (push - vn) * nX, y: vel.y + (push - vn) * nY });
+    hits++;
+  }
+  PH.scrapeAmt += hits;
 }
 function phCheck() {
   var cnt = 0, per = {}, perOk = {};
