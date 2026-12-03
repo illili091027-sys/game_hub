@@ -73,6 +73,7 @@ function phNextStage() { if (PH && PH.lv < PH_MAX) phNewStage(PH.lv + 1); else s
 /* ---------- 작은 도구들 ---------- */
 var phR = Math.random;
 function phMix(h, k) { var n = parseInt(h.slice(1), 16); function f(v) { return Math.max(0, Math.min(255, k > 1 ? v + (255 - v) * (k - 1) : v * k)) | 0; } return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; }
+function phHexLight(h, k) { var n = parseInt(h.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; function f(v) { v = Math.round(v + (255 - v) * k); return ('0' + v.toString(16)).slice(-2); } return '#' + f(r) + f(g) + f(b); }
 function phRR(x, X, y, w, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(X, y, w, h, r); else x.rect(X, y, w, h); }
 function phInRect(px, py, z, pad) {
   var dx = px - z.x, dy = py - z.y, c = Math.cos(-z.rot), s = Math.sin(-z.rot);
@@ -94,7 +95,7 @@ function phSprite(shape, col, alt) {
       var gr = x.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, c1); gr.addColorStop(.35, c2); gr.addColorStop(.8, c3); gr.addColorStop(1, phMix(c3, 1.15));
       x.fillStyle = gr; x.fillRect(x0, -r - 1, x1 - x0, 2 * r + 2); x.restore();
     };
-    var other = alt || '#f2efe9';
+    var other = alt || (col.n === '하양' ? '#e9e6df' : phHexLight(base, 0.3));   /* 반쪽은 같은 색의 연한 색 → 캡슐 색이 헷갈리지 않게 */
     half(-L / 2 - 1, 0.6, phMix(base, 1.25), base, phMix(base, .7), .25);
     half(0.6, L / 2 + 1, phMix(other, 1.15), other, phMix(other, .74), 0);
     x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = .45; x.beginPath(); x.moveTo(.6, -r); x.lineTo(.6, r); x.stroke();
@@ -149,7 +150,7 @@ function phNewStage(lv) {
   var WW = port ? 540 : 1200, WH = port ? 790 : 700, PS = port ? 2.0 : 1.9;
   PH = { lv: lv, cfg: cfg, port: port, W: WW, H: WH, PS: PS, pills: [], zones: [], obs: [], sorted: 0, total: cfg.n,
     t0: 0, time: 0, started: false, done: false, frame: 0, doneColors: {}, flashes: [], hits: [], scrapeAmt: 0, lastTick: 0 };
-  var engine = M.Engine.create({ positionIterations: 8, velocityIterations: 6 });
+  var engine = M.Engine.create({ positionIterations: 10, velocityIterations: 8 });
   engine.gravity.y = 0; engine.gravity.x = 0;
   PH.engine = engine;
   var world = engine.world;
@@ -167,17 +168,17 @@ function phNewStage(lv) {
   var dimAvg = cfg.shape === 'mix' ? 125 : PH_DIM[cfg.shape][0] * PH_DIM[cfg.shape][1];
   var nTot = port ? Math.round(cfg.n * 0.6) : cfg.n;   /* 세로 화면은 판이 작아서 조금 적게 */
   PH.nTot = nTot;
-  var need = (nTot / cfg.c) * dimAvg * PS * PS * 3.4;   /* 종이는 넉넉하게 */
+  var need = (nTot / cfg.c) * dimAvg * PS * PS * 4.8;   /* 종이는 넉넉하게 */
   var m = 22, zw, zh, slots;
   if (!port) {
-    zw = Math.min(300, Math.max(200, Math.sqrt(need * 1.4))); zh = Math.min(215, Math.max(140, need / zw));
-    if (zh >= 215) zw = Math.min(300, need / zh);
+    zw = Math.min(330, Math.max(240, Math.sqrt(need * 1.4))); zh = Math.min(232, Math.max(170, need / zw));
+    if (zh >= 232) zw = Math.min(330, need / zh);
     slots = [[m + zw / 2, m + zh / 2], [m + zw / 2, WH - m - zh / 2], [WW - m - zw / 2, m + zh / 2], [WW - m - zw / 2, WH - m - zh / 2], [WW / 2, m + zh / 2], [WW / 2, WH - m - zh / 2]];
   } else if (cfg.c <= 4) {
-    zw = Math.min((WW - m * 3) / 2, Math.max(190, Math.sqrt(need * 1.25))); zh = Math.min(220, Math.max(130, need / zw));
+    zw = (WW - m * 3) / 2; zh = Math.min(250, Math.max(165, need / zw));
     slots = [[m + zw / 2, m + zh / 2], [WW - m - zw / 2, m + zh / 2], [m + zw / 2, WH - m - zh / 2], [WW - m - zw / 2, WH - m - zh / 2]];
   } else {
-    zw = (WW - m * 4) / 3; zh = Math.min(230, Math.max(130, need / zw));
+    zw = (WW - m * 4) / 3; zh = Math.min(250, Math.max(165, need / zw));
     var c1 = m + zw / 2, c2 = WW / 2, c3 = WW - m - zw / 2;
     slots = [[c1, m + zh / 2], [c3, WH - m - zh / 2], [c3, m + zh / 2], [c1, WH - m - zh / 2], [c2, m + zh / 2], [c2, WH - m - zh / 2]];
   }
@@ -277,7 +278,7 @@ function phNearObs(o, px, py, pad) {
 }
 function phAddPill(x, y, a, ci, shape) {
   var M = Matter, PS = PH.PS, d = PH_DIM[shape], body;
-  var opt = { frictionAir: 0.14, friction: 0.06, frictionStatic: 0.3, restitution: 0.12, density: 0.002, angle: a, slop: 0.03 };
+  var opt = { frictionAir: 0.26, friction: 0.12, frictionStatic: 0.5, restitution: 0, density: 0.003, angle: a, slop: 0.02 };   /* 튕기지 않고 스윽 밀리게 */
   if (shape === 'round') body = M.Bodies.circle(x, y, 5.3 * PS, opt);
   else if (shape === 'capsule') { opt.chamfer = { radius: 4 * PS }; body = M.Bodies.rectangle(x, y, d[0] * PS, d[1] * PS, opt); }
   else if (shape === 'oval') { opt.chamfer = { radius: 3.9 * PS }; body = M.Bodies.rectangle(x, y, d[0] * PS, d[1] * PS, opt); }
@@ -285,8 +286,7 @@ function phAddPill(x, y, a, ci, shape) {
   body.phPill = true;
   M.Composite.add(PH.engine.world, body);
   var col = PH.cols[ci];
-  /* 캡슐 반대쪽 색: 하양 캡슐은 분홍으로 */
-  var alt = shape === 'capsule' && col.n === '하양' ? '#e79a9a' : null;
+  var alt = null;
   PH.pills.push({ body: body, ci: ci, shape: shape, spr: phSprite(shape, col, alt), sh: phShadow(shape), ok: false, okT: 0 });
 }
 
@@ -480,8 +480,8 @@ function phLoop() {
     /* 너무 튀지 않게 속도 제한 */
     for (var j = 0; j < PH.pills.length; j++) {
       var pb = PH.pills[j].body, v = pb.velocity, sp = Math.hypot(v.x, v.y);
-      if (sp > 5) M.Body.setVelocity(pb, { x: v.x / sp * 5, y: v.y / sp * 5 });
-      if (Math.abs(pb.angularVelocity) > 0.25) M.Body.setAngularVelocity(pb, pb.angularVelocity > 0 ? 0.25 : -0.25);
+      if (sp > 2.4) M.Body.setVelocity(pb, { x: v.x / sp * 2.4, y: v.y / sp * 2.4 });
+      if (Math.abs(pb.angularVelocity) > 0.1) M.Body.setAngularVelocity(pb, pb.angularVelocity > 0 ? 0.1 : -0.1);
     }
     if (!moved) { s.vx = 0; s.vy = 0; }
   }
