@@ -6,6 +6,8 @@
 var PH = null, PH_RAF = null, PH_KEYS = {}, PH_AC = null;
 var PH_SUB = 6;                 /* 한 프레임에 물리 6번 (빠르게 밀어도 막대를 뚫고 지나가지 않게) */
 var PH_STEP_MAX = 7.5;          /* 물리 한 번에 막대가 움직일 수 있는 최대 거리 */
+var PH_VMAX = 0.9;              /* 알약 최고 속도 (물리 한 번마다) — 작을수록 덜 튕겨요 */
+var PH_VER = '12/3 15시 (안 튕기는 버전)';
 
 var PH_COLORS = [
   { n: '분홍', p: '#e79a9a', paper: '#e8a7a3' },
@@ -59,7 +61,7 @@ function phRenderLevels() {
       '<span class="diff-lv">' + (open ? lv : '🔒') + '</span><span class="diff-text"><span class="diff-name">' + c.name + (lv <= cl ? ' ✅' : '') + '</span>' +
       '<span class="diff-info">' + c.c + '색 · ' + c.n + '알 · ' + PH_SHAPE_NAME[c.shape] + (c.obs ? ' · 약병' : '') + (b ? ' · 최고 ' + phFmt(b) : '') + '</span></span></button>';
   }
-  g.innerHTML = html;
+  g.innerHTML = html + '<div class="ph-ver" style="grid-column:1/-1;text-align:center;font-size:11px;color:#aaa;margin-top:6px">버전 ' + PH_VER + '</div>';
 }
 function phFmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function phChoose(lv) {
@@ -476,12 +478,13 @@ function phLoop() {
       M.Body.setPosition(b, { x: s.x, y: s.y }, true);
       M.Body.setAngle(b, s.a, true);
       M.Engine.update(PH.engine, 1000 / 60 / PH_SUB);
-    }
-    /* 너무 튀지 않게 속도 제한 */
-    for (var j = 0; j < PH.pills.length; j++) {
-      var pb = PH.pills[j].body, v = pb.velocity, sp = Math.hypot(v.x, v.y);
-      if (sp > 2.4) M.Body.setVelocity(pb, { x: v.x / sp * 2.4, y: v.y / sp * 2.4 });
-      if (Math.abs(pb.angularVelocity) > 0.1) M.Body.setAngularVelocity(pb, pb.angularVelocity > 0 ? 0.1 : -0.1);
+      /* 튕겨 나가지 않게: 물리 한 번 돌 때마다 알약 속도를 꽉 잡아요
+         (막대 앞 알약은 속도가 아니라 막대에 밀려서 같이 움직여요) */
+      for (var j = 0; j < PH.pills.length; j++) {
+        var pb = PH.pills[j].body, v = pb.velocity, sp = Math.hypot(v.x, v.y);
+        if (sp > PH_VMAX) M.Body.setVelocity(pb, { x: v.x / sp * PH_VMAX, y: v.y / sp * PH_VMAX });
+        if (Math.abs(pb.angularVelocity) > 0.04) M.Body.setAngularVelocity(pb, pb.angularVelocity > 0 ? 0.04 : -0.04);
+      }
     }
     if (!moved) { s.vx = 0; s.vy = 0; }
   }
