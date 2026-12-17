@@ -1,0 +1,18 @@
+🎨 구구덕 캐릭터 그림 넣는 법
+
+이 폴더에 직접 그린 캐릭터 그림을 넣으면 게임에서 그 그림으로 나와요.
+그림이 없는 색은 기본 새 그림이 그대로 나와요. (일부 색만 넣어도 돼요)
+
+■ 파일 이름 (대기실 색깔 순서대로)
+red.png      빨강        blue.png    파랑       yellow.png  노랑      green.png   초록
+pink.png     연분홍      orange.png  주황       tan.png     베이지갈색 white.png   흰색
+gray.png     진회색      purple.png  보라       lime.png    연두      sky.png     하늘색
+magenta.png  자주        silver.png  은회색     brown.png   갈색      slate.png   청회색
+olive.png    올리브      black.png   검정       maroon.png  진빨강    cream.png   크림
+
+■ 그리는 방법
+- 투명 배경 PNG
+- 오른쪽을 바라보는 옆모습 (왼쪽으로 걸을 땐 게임이 알아서 뒤집어요)
+- 발이 그림 맨 아래에 닿게 (위아래 여백 없이)
+- 크기는 자유 (세로 300px 정도 추천). 게임에서는 키 78px로 줄여서 보여요
+- 쓰러짐 ✕ 표시 · 유령 투명 효과 · 걷기 흔들림은 게임이 자동으로 넣어요
