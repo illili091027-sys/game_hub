@@ -345,7 +345,7 @@ end $$;
 -- 배율은 게임에 있는 값만 받아요. 하루에 카지노로 벌 수 있는 분필은 5,000개까지.
 create or replace function public.casino_settle(p_stake integer, p_mult numeric, p_ref text, p_game text default '')
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare uid uuid := _me_ok(); net integer; won_today integer; bal integer;
+declare uid uuid := _me_ok(); net integer; bal integer;
 begin
   if p_stake is null or p_stake < 1 or p_stake > 1000000 then return jsonb_build_object('ok', false, 'error', 'bad_amount'); end if;
   if p_mult is null or p_mult not in (0, 1, 1.6, 2, 3, 5, 10, 30) then return jsonb_build_object('ok', false, 'error', 'bad_mult'); end if;
@@ -356,12 +356,7 @@ begin
   end if;
   select coins into bal from profiles where id = uid;
   if bal < p_stake then return jsonb_build_object('ok', false, 'error', 'insufficient', 'balance', bal); end if;
-  net := floor(p_stake * p_mult)::int - p_stake;
-  if net > 0 then
-    select coalesce(sum(delta), 0) into won_today from coin_ledger
-     where user_id = uid and reason = 'casino' and (created_at at time zone 'Asia/Seoul')::date = kst_today();
-    net := least(net, greatest(5000 - won_today, 0));
-  end if;
+  net := floor(p_stake * p_mult)::int - p_stake;   -- 하루 따는 한도 없음
   return _coin_apply(uid, net, 'casino', p_ref, jsonb_build_object('stake', p_stake, 'mult', p_mult, 'game', left(coalesce(p_game, ''), 20)), false);
 end $$;
 

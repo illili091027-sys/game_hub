@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Hi+Melody&family=Gaegu:wght@400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="css/theme.css" />
-<link rel="stylesheet" href="css/polish.css">
+<link rel="stylesheet" href="css/style.css?v=1217b" />
+<link rel="stylesheet" href="css/theme.css?v=1217a" />
+<link rel="stylesheet" href="css/polish.css?v=1217d">
 <script>if(document.fonts)document.fonts.load("20px LeeSeoyun");</script>
 <script>
 // css/style.css나 데이터/게임 스크립트 파일을 못 찾을 때(예: 압축을 통째로 풀지 않고 zip 안에서 바로 index.html만 열었을 때)
@@ -294,6 +294,20 @@ window.addEventListener('load', function () {
         </div>
         <div class="game-desc" id="desc-pharm">막대로 알약을 쓱쓱 밀어서 색깔별 종이 위에 정리해요!</div>
       </button>
+      <button class="game-card" id="card-mochi" onclick="cardClicked('mochi')">
+        <div class="game-card-top">
+          <div class="game-icon">🍡</div>
+          <div class="game-name">찹쌀떡 공방</div>
+        </div>
+        <div class="game-desc" id="desc-mochi">손님 주문대로 과일 찹쌀떡을 만들고 반으로 쓱! 예쁜 단면을 보여줘요</div>
+      </button>
+      <button class="game-card" id="card-halme" onclick="cardClicked('halme')">
+        <div class="game-card-top">
+          <div class="game-icon">💃</div>
+          <div class="game-name">할매 스텝</div>
+        </div>
+        <div class="game-desc" id="desc-halme">춤추는 할매 박자에 맞춰 왼쪽·오른쪽 톡톡! 리듬 게임</div>
+      </button>
       <!-- 혼자하기 + 온라인 둘 다 -->
       <button class="game-card" id="card-baby" onclick="cardClicked('baby')">
         <div class="game-card-top">
@@ -306,7 +320,7 @@ window.addEventListener('load', function () {
     </div>
 
     <div class="card-grid heal-grid" id="heal-grid" style="display:none">
-      <div class="heal-head">🌿 힐링 공간 <span>점수도 승패도 없어요. 천천히 쉬다 가요</span></div>
+      <div class="card-hint heal-hint">🌿 점수도 승패도 없어요. 천천히 쉬다 가요</div>
       <button class="game-card" id="card-aquarium" onclick="cardClicked('aquarium')">
         <div class="game-card-top">
           <div class="game-icon">🐠</div>
@@ -796,6 +810,34 @@ window.addEventListener('load', function () {
     </div>
     <div class="mm-session" id="mm-session" style="display:none"></div>
     <div class="mm-stage" id="mm-stage"></div>
+  </div>
+</div>
+
+<div id="halme" class="view">
+  <div class="wrap hm-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="hm-room-pill">혼자 하기</span>
+    </div>
+    <div class="hm-frame-wrap"><iframe id="hm-frame" class="hm-frame" title="할매 스텝" allow="autoplay; fullscreen"></iframe></div>
+    <div class="hm-note" id="hm-note"></div>
+  </div>
+</div>
+
+<div id="mochi" class="view">
+  <div class="wrap mc-wrap">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← 홈으로</button>
+      <span class="room-pill" id="mc-room-pill">혼자 하기</span>
+    </div>
+    <h2 class="game-heading">🍡 찹쌀떡 공방</h2>
+    <div class="mc-hud" id="mc-hud"></div>
+    <div id="mc-panel"></div>
+    <div id="mc-stage" style="display:none">
+      <div class="mc-steps" id="mc-steps"></div>
+      <div class="mc-canvas-wrap"><canvas id="mc-canvas"></canvas><div class="mc-toast" id="mc-toast"></div></div>
+      <div class="mc-ctrl" id="mc-ctrl"></div>
+    </div>
   </div>
 </div>
 
@@ -1861,10 +1903,10 @@ window.addEventListener('load', function () {
 <script src="data/sounds.js"></script>
 <script src="js/skeleton.js"></script>
 <script src="js/polish.js"></script>
-<script src="js/core.js"></script>
+<script src="js/core.js?v=1217a"></script>
 <script src="js/chat.js"></script>
 <script src="js/charpick.js"></script>
-<script src="js/sudoku.js"></script>
+<script src="js/sudoku.js?v=1217a"></script>
 <script src="js/bomb.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/wordsearch.js"></script>
@@ -1874,6 +1916,11 @@ window.addEventListener('load', function () {
 <script src="js/stork.js"></script>
 <script src="js/arrows.js"></script>
 <script src="js/pharm.js?v=1203d"></script>
+<script src="js/three.min.js"></script>
+<script src="js/mochi_art.js?v=1215d"></script>
+<script src="js/mochi3d.js?v=1215e"></script>
+<script src="js/mochi.js?v=1215f"></script>
+<script src="js/halme.js?v=1215c"></script>
 <script src="js/notice.js"></script>
 <script src="js/mermaid.js"></script>
 <script src="js/gif-writer.js"></script>
@@ -1892,14 +1939,14 @@ window.addEventListener('load', function () {
 <script src="js/bell.js"></script>
 <script src="js/rummi.js"></script>
 <script src="js/goose.js"></script>
-<script src="js/manuals.js"></script>
+<script src="js/manuals.js?v=1217a"></script>
 <script src="js/channels.js"></script>
 <script src="js/screenshare.js"></script>
 <script src="js/gifts.js"></script>
 <script src="js/attend.js"></script>
 <script src="js/livechat.js"></script>
 <script src="js/tables.js"></script>
-<script src="js/bots.js"></script>
+<script src="js/bots.js?v=1217a"></script>
 <script src="data/bento-levels.js"></script>
 <script src="js/bento.js"></script>
 <script src="js/pizzashop.js"></script>
@@ -1908,17 +1955,17 @@ window.addEventListener('load', function () {
 <script src="data/metro-data.js"></script>
 <script src="js/codetype.js"></script>
 <script src="data/casino-chars.js"></script>
-<script src="js/casino.js"></script>
+<script src="js/casino.js?v=1216b"></script>
 <script src="js/ballz.js"></script>
 <script src="js/matter.min.js"></script>
-<script src="js/wheelrace.js"></script>
+<script src="js/wheelrace.js?v=1217a"></script>
 <script src="js/aquarium.js"></script>
 <script src="js/stars.js"></script>
 <script src="js/cozy.js"></script>
 <script src="js/supabase.min.js"></script>
 <script src="js/cloud-config.js"></script>
 <script src="js/account.js"></script>
-<script src="js/cloud.js"></script>
+<script src="js/cloud.js?v=1216a"></script>
 <script src="js/pptx-writer.js"></script>
 <script src="js/homework.js"></script>
 <script src="js/social.js"></script>
