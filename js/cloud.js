@@ -407,8 +407,8 @@ function cloudWalletSync() {
   try { localStorage.setItem(WALLET_KEY, JSON.stringify(w)); } catch (e) {}
   if (typeof walletRender === 'function') walletRender();
 }
-function cloudQueue(fn, params, d) {
-  CLOUD.q.push({ fn: fn, p: params, d: d, at: Date.now() });
+function cloudQueue(fn, params, d, cb) {
+  CLOUD.q.push({ fn: fn, p: params, d: d, at: Date.now(), cb: cb || undefined });
   cloudSaveQueue(); cloudWalletSync(); cloudRenderState();
   cloudFlush();
 }
@@ -432,7 +432,7 @@ function cloudFlush() {
         else if (res.error === 'insufficient') cloudToast('분필이 모자라서 처리하지 못했어요');
         else if (res.error === 'no_user') cloudToast('받을 친구가 계정에 로그인돼 있지 않아요');
         else cloudToast('⚠️ 분필 처리 실패 (' + res.error + ')');
-      } else if (op.d > 0 && typeof res.given === 'number' && res.given < op.d && !res.dup) {
+      } else if (op.d > 0 && typeof res.given === 'number' && res.given < op.d && !res.dup && op.cb !== 'cloudCasinoDone') {
         cloudToast('하루 제한 때문에 ' + res.given + '개만 받았어요');
       }
       if (op.cb && window[op.cb]) try { window[op.cb](res); } catch (e) {}
@@ -450,7 +450,12 @@ function cloudFlush() {
 /* 게임에서 부르는 함수들 (livechat.js · casino.js · cozy.js · attend.js) */
 function cloudEarn(reason, amount, ref) { if (amount > 0) cloudQueue('coin_earn', { p_reason: reason, p_amount: Math.round(amount), p_ref: ref || cloudRef(reason) }, Math.round(amount)); }
 function cloudSpend(reason, amount, ref) { if (amount > 0) cloudQueue('coin_spend', { p_reason: reason, p_amount: Math.round(amount), p_ref: ref || cloudRef(reason) }, -Math.round(amount)); }
-function cloudCasino(stake, mult, game) { cloudQueue('casino_settle', { p_stake: stake, p_mult: mult, p_ref: cloudRef('cs'), p_game: game || '' }, Math.floor(stake * mult) - stake); }
+function cloudCasino(stake, mult, game, cb) {
+  var net = Math.floor(stake * mult) - stake;
+  if (cb) { CLOUD.csCb = cb; cloudQueue('casino_settle', { p_stake: stake, p_mult: mult, p_ref: cloudRef('cs'), p_game: game || '' }, net, 'cloudCasinoDone'); }
+  else cloudQueue('casino_settle', { p_stake: stake, p_mult: mult, p_ref: cloudRef('cs'), p_game: game || '' }, net);
+}
+function cloudCasinoDone(res) { var f = CLOUD.csCb; CLOUD.csCb = null; if (f) f(res); }
 /* 후원은 바로 서버에서 확인해요 (받는 친구 계정에 바로 들어가요) */
 function cloudDonate(to, amount, ref, meta) {
   if (!/^[0-9a-f-]{36}$/i.test(String(to))) { cloudToast('이 친구는 계정으로 로그인돼 있지 않아서 후원할 수 없어요'); return Promise.resolve(false); }

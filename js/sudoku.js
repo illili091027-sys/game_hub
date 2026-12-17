@@ -257,7 +257,7 @@ function pressSudokuNumberOnline(n, r, c) {
     state.moveSeq = (state.moveSeq || 0) + 1;
     if (!wasCorrect && state.mistakes >= (state.maxMistakes || 3)) state.gameOver = true;
     else if (wasCorrect && checkGridSolved(state.values, state.solution)) state.gameOver = true;
-    DBset(roomKey('sudoku'), state).then(function () { applySudokuState(state); });
+    DBset(roomKey('sudoku'), state).then(function () { SD_JUST = { r: r, c: c }; applySudokuState(state); });
   });
 }
 
@@ -370,6 +370,7 @@ function toggleSudokuPause() {
   document.getElementById('sd-pause-btn').textContent = SD_PAUSED ? '▶️' : '⏸️';
 }
 
+var SD_JUST = null;
 function renderSudoku() {
   var el = document.getElementById('sd-grid');
   var html = '<div class="sd-pause-overlay" id="sd-pause-overlay" style="display:' + (SD_PAUSED ? '' : 'none') + '"><p>일시정지</p><button class="btn btn-primary" onclick="toggleSudokuPause()">계속하기</button></div>';
@@ -404,11 +405,13 @@ function renderSudoku() {
         }
       }
       if (isSelected) cls += ' sd-selected';
+      if (SD_JUST && SD_JUST.r === r && SD_JUST.c === c && val) cls += ' sd-just';   /* 방금 넣은 칸만 반짝·흔들 */
       var clickAttr = (SD_GAME_OVER || SD_PAUSED) ? '' : (' onclick="selectSudokuCell(' + r + ',' + c + ')"');
       html += '<div class="' + cls + '" id="sd-cell-' + r + '-' + c + '"' + clickAttr + '>' + inner + '</div>';
     }
   }
   el.innerHTML = html;
+  SD_JUST = null;
 }
 
 function selectSudokuCell(r, c) {
@@ -437,8 +440,9 @@ function pressSudokuNumber(n) {
     renderSudoku();
     return;
   }
+  if (SD_VALUES[r][c] === n) return;   /* 같은 칸에 같은 숫자를 또 누르면 아무 일도 없어요 */
   SD_HISTORY.push({ r: r, c: c, type: 'value', prevValue: SD_VALUES[r][c], prevMemos: SD_MEMOS[r][c].slice(), prevMistakes: SD_MISTAKES, prevScore: SD_SCORE });
-  SD_VALUES[r][c] = n;
+  SD_VALUES[r][c] = n; SD_JUST = { r: r, c: c };
   SD_MEMOS[r][c] = [false,false,false,false,false,false,false,false,false];
   msgEl.textContent = '';
   msgEl.classList.remove('win');

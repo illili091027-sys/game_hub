@@ -80,7 +80,11 @@ function csPick(p) { if (CS.busy) return; CS.pick[CS.tab] = p; csRefresh(); }
 /* 정산: mult배를 돌려받음 (0이면 걸었던 분필을 잃음, 1이면 본전) */
 function csSettle(stake, mult, winText, loseText) {
   var back = Math.floor(stake * mult), net = back - stake;
-  if ((window.CLOUD && CLOUD.on && CLOUD.user)) cloudCasino(stake, mult, CS.tab);   /* ☁️ 서버에서 정산 */
+  /* ☁️ 서버에서 정산 */
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) cloudCasino(stake, mult, CS.tab, net > 0 ? function (res) {
+    if (res && res.ok && !res.dup && typeof res.given === 'number' && res.given < net)
+      csMsg('🎉 ' + winText + ' +' + csN(Math.max(0, res.given)) + '분필!', 'win');
+  } : null);
   else { var w = walletLoad(); w.coins = Math.max(0, Math.round(w.coins + net)); walletSave(w); }
   CS.busy = false; CS.live = false;
   var big = mult >= 3;

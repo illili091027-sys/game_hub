@@ -455,7 +455,7 @@ function wrNewRace(stage, keep) {
   if (!keep || !WR.match || WR.match.over) WR.match = { id: Date.now(), no: 1, of: WR_MATCH_N, pts: {}, names: {}, last: {}, over: false };
   WR.round = (WR.round || 0) + 1;
   WR.seed = Math.floor(Math.random() * 1e9) + 1;
-  var alone = (roomPlayersList || []).length <= 1, n = (WR.save.bots !== true && !alone) ? 0 : Math.max(0, 4 - (roomPlayersList || []).length);   /* 모자란 자리는 봇으로 채워 4대가 같이 달려요 */
+  var alone = (roomPlayersList || []).length <= 1, n = 0;   /* 봇 없음 */
   WR.botList = []; for (var i = 0; i < n; i++) WR.botList.push({ id: 'bot' + (i + 1), name: WR_BOT_DEF[i].name });
   wrPushState(stage);
   wrLoadStage(stage); wrPublish(true); wrUiRefresh();
@@ -677,7 +677,7 @@ function wrUiRefresh() {
   if (WR.match && WR.match.over) { ov.innerHTML = wrFinalHtml(); ov.style.display = 'flex'; }
   else if (WR.state === 'done') { ov.innerHTML = wrDoneHtml(); ov.style.display = 'flex'; } else ov.style.display = 'none';
   $('wr-again').style.display = host ? '' : 'none';
-  $('wr-bots').style.display = host ? '' : 'none';
+  $('wr-bots').style.display = 'none';
   $('wr-bots').textContent = (roomPlayersList || []).length <= 1 ? '🤖 혼자라 봇과 대결 중' : WR.save.bots === true ? '🤖 봇 대결 켜짐' : '🤖 봇 대결 꺼짐';
 }
 function wrHudTick() {
