@@ -317,11 +317,12 @@ function applyRoomState(state) {
   document.getElementById('card-grid').style.display = '';
   /* 혼자 하기 전용 게임(블록·피자·도시락 등)은 온라인에서 절대 안 보이게 한 번 더 */
   SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  renumberGameCards();   /* 보이는 카드만 1번부터 차례로 번호 */
   document.querySelectorAll('#card-grid .game-card').forEach(function (card) {
     if (card.id === 'card-channels' || card.id === 'card-homework') { card.classList.remove('disabled'); return; }
     card.classList.toggle('disabled', !amHost);
   });
-  var aloneBotHint = (amHost && typeof botLobbyHint === 'function' && (roomPlayersList || []).length === 1) ? ' (' + botLobbyHint() + ')' : '';
+  var aloneBotHint = '';   /* 봇은 없어요 */
   document.getElementById('lobby-hint').textContent = amHost
     ? '같이 할 게임을 골라주세요!' + aloneBotHint
     : '방장이 게임을 고르면 같이 시작해요.';
@@ -1467,5 +1468,6 @@ function gmbRender(typing) {
   if (!input) return;
   input.addEventListener('input', groupHandleTyping);
 })();
+
 
 
