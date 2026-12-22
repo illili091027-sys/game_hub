@@ -1,4 +1,4 @@
-/* ---------------- 째깍째깍 폭탄 돌리기 (온라인, 2~12명) ----------------
+/* ---------------- 폭탄 돌리기 (온라인, 2~12명) ----------------
    주제가 나오면 폭탄을 든 사람이 주제에 맞는 단어를 빨리 입력 → 폭탄이 다음 사람에게 넘어가요.
    폭탄은 25~60초 사이 아무 때나(아무도 모르는 시간에) 펑! 그때 폭탄을 들고 있던 사람이 벌점 카드 1장.
    - 이미 나온 단어는 다시 못 써요(자동 거절).
@@ -13,7 +13,7 @@ var TB_FOCUS_SIG = '';
 
 function tbKey() { return roomKey('tickbomb'); }
 function tbNorm(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
-function stopTickBombGame() { clearInterval(TB_POLL); TB_POLL = null; }
+function stopTickBombGame() { clearInterval(TB_POLL); TB_POLL = null; if (typeof timerSoundOff === 'function') timerSoundOff(); }
 
 function startTickBombGame() {
   stopTickBombGame();
@@ -113,6 +113,7 @@ function tbHostCheck(st) {
 
 function tbSubmit() {
   var input = document.getElementById('tb-input');
+  if (input && input.value.trim() && typeof timerSoundOff === 'function') timerSoundOff();
   var word = input.value.trim().slice(0, 20);
   var err = document.getElementById('tb-err');
   if (!word) return;
@@ -141,6 +142,7 @@ function tbObject() {
 }
 var TB_OBJECTED = null;
 
+var TB_COLORS = ['#ef6c57', '#4c8cf0', '#f0a04c', '#4cc38a', '#b14cf0', '#46c4d6', '#e85d9a', '#8d6e63', '#7cb342', '#5c6bc0'];
 function tbRender(st) {
   if (!document.getElementById('tickbomb').classList.contains('active')) return;
   document.querySelectorAll('#tickbomb .tb-phase').forEach(function (el) { el.style.display = 'none'; });
@@ -153,22 +155,37 @@ function tbRender(st) {
     var ang = (i / n) * Math.PI * 2 - Math.PI / 2;
     var x = 50 + 40 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
     var holding = (st.phase === 'play' && st.holder === pid) || (st.phase === 'boom' && st.loser === pid);
-    var cards = '';
-    for (var k = 0; k < (st.cards[pid] || 0); k++) cards += '🟥';
+    var nc = st.cards[pid] || 0, col = TB_COLORS[i % TB_COLORS.length], nm = st.names[pid] || '?';
     return '<div class="tb-seat' + (holding ? ' holding' : '') + (pid === myPlayerId ? ' me' : '') + '" style="left:' + x + '%;top:' + y + '%">' +
-      '<div class="tb-seat-name">' + esc(st.names[pid] || '?') + (pid === myPlayerId ? '(나)' : '') + '</div>' +
-      '<div class="tb-seat-cards">' + (cards || '&nbsp;') + '</div></div>';
+      '<div class="tb-av" style="background:' + col + '">' + esc(nm.slice(0, 1)) + (nc ? '<i class="tb-pen">' + nc + '</i>' : '') + '</div>' +
+      '<div class="tb-seat-name">' + esc(nm) + (pid === myPlayerId ? ' (나)' : '') + '</div></div>';
   }).join('');
   var holderIdx = st.order.indexOf(st.phase === 'boom' ? st.loser : st.holder);
   var bomb = document.getElementById('tb-bomb');
   if (holderIdx >= 0) {
     var a = (holderIdx / n) * Math.PI * 2 - Math.PI / 2;
-    bomb.style.left = (50 + 22 * Math.cos(a)) + '%';
-    bomb.style.top = (50 + 22 * Math.sin(a)) + '%';
+    bomb.style.left = (50 + 19 * Math.cos(a)) + '%';
+    bomb.style.top = (50 + 19 * Math.sin(a)) + '%';
   }
   bomb.className = 'tb-bomb' + (st.phase === 'boom' ? ' boom' : ' ticking');
+  /* 가운데: 방금 나온 단어를 크게 */
+  var ce = document.getElementById('tb-center');
+  if (ce) {
+    var lw0 = st.phase === 'play' ? st.lastWord : null;
+    var csig = lw0 ? lw0.id : st.phase;
+    if (ce.getAttribute('data-s') !== String(csig)) {
+      ce.setAttribute('data-s', csig);
+      ce.innerHTML = lw0 ? '<small>' + esc(st.names[lw0.by] || '') + '</small><b>' + esc(lw0.word) + '</b>' : '';
+      ce.className = 'tb-center' + (lw0 ? ' pop' : '');
+    }
+  }
   bomb.textContent = st.phase === 'boom' ? '💥' : '💣';
 
+  /* 인정 못 해!로 단어가 취소되면 소리 */
+  if (typeof playRejectOnce === 'function') playRejectOnce('tickbomb', st.rejected ? st.gameId + ':' + st.rejected.at : 'none:' + st.gameId);
+  /* 내가 폭탄을 들고 있는 동안만 째깍째깍 */
+  var holdingNow = st.phase === 'play' && st.holder === myPlayerId && document.getElementById('tickbomb').classList.contains('active');
+  if (typeof timerSoundOn === 'function') { if (holdingNow) timerSoundOn(); else timerSoundOff(); }
   if (st.phase === 'play') {
     var mine = st.holder === myPlayerId;
     document.getElementById('tb-play').style.display = '';
@@ -191,6 +208,7 @@ function tbRender(st) {
     } else obBox.style.display = 'none';
     document.getElementById('tb-words').innerHTML = st.words.slice().reverse().map(function (w) { return '<span class="tb-word">' + esc(w.word) + '</span>'; }).join('') || '<span class="tb-word-empty">아직 나온 단어가 없어요</span>';
   } else if (st.phase === 'boom') {
+    if (window.TB_FART_AT !== st.boomUntil) { window.TB_FART_AT = st.boomUntil; if (typeof playFart === 'function') playFart(); }
     document.getElementById('tb-boom').style.display = '';
     document.getElementById('tb-boom-msg').innerHTML = '💥 펑!! <b>' + esc(st.names[st.loser] || '?') + '</b>님이 벌점 카드를 받았어요!';
   } else if (st.phase === 'end') {
@@ -199,6 +217,7 @@ function tbRender(st) {
     var best = st.cards[ranked[0]] || 0;
     var winners = ranked.filter(function (p) { return (st.cards[p] || 0) === best; }).map(function (p) { return st.names[p]; });
     document.getElementById('tb-end-banner').textContent = '🏆 ' + winners.join(', ') + ' 승리! (벌점 ' + best + '장)';
+    typeof celebrateWin === 'function' && celebrateWin('tickbomb:' + st.gameId, winners, '폭탄 돌리기 · 벌점 ' + best + '장');
     renderRankBoard('tb-end-rank', ranked.map(function (p) { return { name: st.names[p], isMe: p === myPlayerId, label: '벌점 ' + (st.cards[p] || 0) + '장' }; }));
     document.getElementById('tb-restart-btn').style.display = isHost ? '' : 'none';
   }

@@ -77,17 +77,18 @@ function DBset(key, obj) {
 /* 여러 사람 상태를 한 번에 읽기: roomKey(prefix + 플레이어id) 들을 { 플레이어id: data } 로 돌려줍니다.
    서버에 일괄조회(/api/states)가 있으면 요청 1번으로, 없으면(예전 서버) 한 명씩 읽어서 똑같이 동작해요. */
 var BATCH_SUPPORTED = null; // null: 아직 모름, true/false
-function DBgetPrefix(prefix, pids) {
+function DBgetPrefix(prefix, pids) { return DBgetPrefixIn(effRoom(), prefix, pids); }
+function DBgetPrefixIn(room, prefix, pids) {
   pids = pids || (roomPlayersList || []).map(function (p) { return p.id; });
   function oneByOne() {
-    return Promise.all(pids.map(function (pid) { return DBget(roomKey(prefix + pid)); })).then(function (arr) {
+    return Promise.all(pids.map(function (pid) { return DBget('room:' + room + ':' + prefix + pid); })).then(function (arr) {
       var out = {};
       pids.forEach(function (pid, i) { if (arr[i]) out[pid] = arr[i]; });
       return out;
     });
   }
   if (playMode === 'solo' || cloudStatus !== 'connected' || !cloudServerUrl || BATCH_SUPPORTED === false) return oneByOne();
-  return fetch(cloudServerUrl + '/api/states?room=' + encodeURIComponent(me.room) + '&prefix=' + encodeURIComponent(prefix), { cache: 'no-store' })
+  return fetch(cloudServerUrl + '/api/states?room=' + encodeURIComponent(room) + '&prefix=' + encodeURIComponent(prefix), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('nobatch'); return r.json(); })
     .then(function (j) {
       BATCH_SUPPORTED = true;
@@ -99,7 +100,7 @@ function DBgetPrefix(prefix, pids) {
       });
       return out;
     })
-    .catch(function () { BATCH_SUPPORTED = false; return oneByOne(); });
+    .catch(function (e) { if (e && e.message === 'nobatch') BATCH_SUPPORTED = false; return oneByOne(); }); /* 잠깐 끊긴 건 '일괄조회 없음'으로 착각하지 않게 */
 }
 
 function updateIdStatus() {
@@ -137,6 +138,8 @@ var roomCurrentGame = null;
 var roomJoined = false;
 var roomHeartbeatTimer = null;
 var lastAutoEnteredGame = null;
+var ROOM_KNOWN_IDS = { room: null, ids: null };
+var ROOM_SERVER_HOST = null, ROOM_ALL_PLAYERS = [];
 var roomPlayersList = []; // [{id, name}, ...] 방 참가 순서(입장 순서) - 이어쓰기 순서 등에 사용
 
 function getPlayerId() {
@@ -146,8 +149,34 @@ function getPlayerId() {
     id = 'p' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
     try { localStorage.setItem('gamehub_player_id', id); } catch (e) {}
   }
-  return id;
+  /* 같은 컴퓨터에서 창(탭)을 두 개 띄우면 localStorage가 같아서 두 창이 같은 사람으로 취급됐어요
+     (채팅이 내가 쓴 걸로 보이고, 방장이 왔다 갔다 하고, 순위가 서로 다르게 보이던 문제).
+     창마다 꼬리표를 하나 더 붙여서 서로 다른 사람이 되게 해요. 새로고침해도 같은 창이면 그대로예요. */
+  var tab = null;
+  try { tab = sessionStorage.getItem('gamehub_tab_id'); } catch (e) {}
+  if (!tab) {
+    tab = Math.random().toString(36).slice(2, 7);
+    try { sessionStorage.setItem('gamehub_tab_id', tab); } catch (e) {}
+  }
+  return id + '_' + tab;
 }
+/* '탭 복제'로 열면 꼬리표까지 복사돼요 → 같은 꼬리표를 쓰는 다른 창이 있으면 새로 연 쪽이 새 꼬리표를 받아요 */
+(function () {
+  try {
+    if (!window.BroadcastChannel) return;
+    var born = Date.now(), bc = new BroadcastChannel('gamehub_tabs');
+    bc.onmessage = function (e) {
+      var d = e.data || {}, mine = sessionStorage.getItem('gamehub_tab_id');
+      if (d.t !== mine) return;
+      if (d.k === 'hello') bc.postMessage({ k: 'taken', t: mine, born: born });
+      else if (d.k === 'taken' && d.born < born && !roomJoined) sessionStorage.removeItem('gamehub_tab_id');
+    };
+    var t = sessionStorage.getItem('gamehub_tab_id');
+    if (t) bc.postMessage({ k: 'hello', t: t });
+  } catch (e) {}
+})();
+/* 방에서 쓰는 아이디에서 창 꼬리표를 뗀 '계정 아이디' (후원할 때 서버에 보내는 값) */
+function pidAccount(pid) { return String(pid || '').split('_')[0]; }
 
 function joinRoom() {
   if (!cloudServerUrl) { flashField('in-server'); return; }
@@ -170,7 +199,21 @@ function joinRoom() {
     applyRoomState(state);
     clearInterval(roomHeartbeatTimer);
     roomHeartbeatTimer = setInterval(roomHeartbeat, 1500);
-    startGroupWidget();
+    if (!HW_MODE) {   /* 과제방은 게임 · 화면 공유 · 후원을 전부 막아요 */
+      startGroupWidget();
+      if (typeof ssMount === 'function') ssMount('room');
+      if (typeof tblStart === 'function') tblStart(); /* 게임 테이블 */ /* 화면 공유는 방 전체에서 하나 - 홈/게임으로 가도 계속돼요 */
+    }
+    if (SOC_MODE) {
+      /* 첫 화면에서 '소통방'으로 들어왔으면 입장하자마자 소통방으로 */
+      try { localStorage.setItem('gamehub_soc_room', me.room); localStorage.setItem('gamehub_soc_name', me.name); } catch (e) {}
+      setTimeout(function () { if (roomJoined) openSocial(); }, 50);
+    }
+    if (HW_MODE) {
+      /* 첫 화면에서 '과제하기'로 들어왔으면 입장하자마자 과제방으로 */
+      try { localStorage.setItem('gamehub_hw_room', me.room); localStorage.setItem('gamehub_hw_name', me.name); } catch (e) {}
+      setTimeout(function () { if (roomJoined) openHomework(); }, 50);
+    }
   }).catch(function () {
     alert('방 입장에 실패했어요. 서버 주소가 맞는지 확인해주세요.');
   });
@@ -181,23 +224,88 @@ function roomHeartbeat() {
   fetch(cloudServerUrl + '/api/room/heartbeat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: me.room, playerId: myPlayerId })
-  }).then(function (r) { return r.json(); }).then(applyRoomState).catch(function () {});
+    body: JSON.stringify({ room: me.room, playerId: myPlayerId, name: me.name, wasHost: !!myPlayerId && myPlayerId === ROOM_SERVER_HOST })
+  }).then(function (r) { return r.json(); }).then(function (s) {
+    ROOM_NET_FAILS = 0;
+    roomNetBadge(false);
+    applyRoomState(s);
+  }).catch(function () {
+    /* 와이파이가 잠깐 끊겨도 튕기지 않고 계속 다시 시도해요 */
+    ROOM_NET_FAILS++;
+    if (ROOM_NET_FAILS >= 3) roomNetBadge(true);
+  });
 }
+
+var ROOM_NET_FAILS = 0, ROOM_REJOINING = false;
+function roomNetBadge(show) {
+  var el = document.getElementById('net-badge');
+  if (!el) {
+    if (!show) return;
+    el = document.createElement('div');
+    el.id = 'net-badge';
+    el.className = 'net-badge';
+    el.textContent = '📶 서버 연결이 잠깐 끊겼어요… 다시 연결하는 중';
+    document.body.appendChild(el);
+  }
+  el.style.display = show ? '' : 'none';
+}
+/* 잠깐 끊겼다 돌아왔는데 서버 명단에서 빠져 있으면(진짜 추방이 아니면) 조용히 다시 들어가요 */
+function roomSilentRejoin() {
+  if (ROOM_REJOINING || !roomJoined || !cloudServerUrl) return;
+  ROOM_REJOINING = true;
+  fetch(cloudServerUrl + '/api/room/join', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room: me.room, playerId: myPlayerId, name: me.name, auto: true })
+  }).then(function (r) { return r.json(); }).then(function (s) {
+    ROOM_REJOINING = false;
+    if (s && s.players && s.players.some(function (p) { return p.id === myPlayerId; })) applyRoomState(s);
+    else if (s && s.kicked) roomKickedOut();
+  }).catch(function () { ROOM_REJOINING = false; });
+}
+function roomKickedOut() {
+  clearInterval(roomHeartbeatTimer);
+  roomJoined = false;
+  alert('방장에 의해 추방되었어요.');
+  backToModeSelect();
+}
+document.addEventListener('visibilitychange', function () {
+  /* 휴대폰 화면을 다시 켜거나 탭으로 돌아오면 바로 서버에 '나 여기 있어요' 알리기 */
+  if (document.visibilityState === 'visible' && roomJoined) roomHeartbeat();
+});
+window.addEventListener('pagehide', function () {
+  /* 창을 닫으면 바로 나간 것으로 처리 (명단에 계속 남아 있지 않게) */
+  if (!roomJoined || !cloudServerUrl || !myPlayerId) return;
+  try {
+    navigator.sendBeacon(cloudServerUrl + '/api/room/leave', new Blob([JSON.stringify({ room: me.room, playerId: myPlayerId })], { type: 'text/plain' }));
+  } catch (e) {}
+});
 
 function applyRoomState(state) {
   if (!state || !state.players) return;
   var amInRoom = state.players.some(function (p) { return p.id === myPlayerId; });
   if (!amInRoom) {
-    clearInterval(roomHeartbeatTimer);
-    roomJoined = false;
-    alert('방장에 의해 추방되었어요.');
-    backToModeSelect();
+    if (state.kicked) { roomKickedOut(); return; }
+    roomSilentRejoin();
     return;
   }
-  roomHostId = state.hostId;
+  ROOM_SERVER_HOST = state.hostId;
+  ROOM_ALL_PLAYERS = state.players;
+  roomHostId = (typeof tblEffectiveHost === 'function') ? tblEffectiveHost(state.hostId) : state.hostId;
   roomCurrentGame = state.currentGame;
-  roomPlayersList = state.players;
+  /* 새 친구가 들어오면 띠링! (처음 입장했을 때 이미 있던 사람은 소리 없이) */
+  var joinRoomId = me.room;
+  if (ROOM_KNOWN_IDS.room !== joinRoomId) ROOM_KNOWN_IDS = { room: joinRoomId, ids: null };
+  var nowIds = {};
+  (state.players || []).forEach(function (p) { nowIds[p.id] = 1; });
+  if (ROOM_KNOWN_IDS.ids) {
+    var newcomer = (state.players || []).some(function (p) { return p.id !== myPlayerId && !ROOM_KNOWN_IDS.ids[p.id]; });
+    if (newcomer && typeof playJoinSound === 'function') playJoinSound();
+  }
+  ROOM_KNOWN_IDS.ids = nowIds;
+  /* 게임에 같이 참여하는 명단: 테이블 안이면 그 테이블 사람들, 아니면 테이블에 안 간 사람들 */
+  roomPlayersList = (typeof tblRoster === 'function') ? tblRoster(state.players) : state.players;
+  if (typeof botMarkCards === 'function') botMarkCards();   /* 혼자면 게임 이름 뒤에 🤖 */
   var amHost = (myPlayerId === roomHostId);
   renderLobbyPlayers(state.players);
   /* 예전엔 방장이 아니면 카드 목록(#card-grid) 전체를 통째로 숨겼는데, 그 안에는 방장만
@@ -207,18 +315,25 @@ function applyRoomState(state) {
      이제는 카드 목록 자체는 항상 보여주고, 방장만 고를 수 있는 "진짜 게임" 카드들만 흐리게
      표시해서(클릭해도 hostSelectGame에서 막힘) 채널 라운지는 누구나 항상 쓸 수 있습니다. */
   document.getElementById('card-grid').style.display = '';
+  /* 혼자 하기 전용 게임(블록·피자·도시락 등)은 온라인에서 절대 안 보이게 한 번 더 */
+  SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
   document.querySelectorAll('#card-grid .game-card').forEach(function (card) {
-    if (card.id === 'card-channels') { card.classList.remove('disabled'); return; }
+    if (card.id === 'card-channels' || card.id === 'card-homework') { card.classList.remove('disabled'); return; }
     card.classList.toggle('disabled', !amHost);
   });
+  var aloneBotHint = (amHost && typeof botLobbyHint === 'function' && (roomPlayersList || []).length === 1) ? ' (' + botLobbyHint() + ')' : '';
   document.getElementById('lobby-hint').textContent = amHost
-    ? '아래에서 같이 할 게임을 골라주세요. (0번 채널 라운지는 누구나 자유롭게 열 수 있어요)'
-    : '채널 라운지(0번)는 자유롭게 쓸 수 있어요. 다른 게임은 방장이 고르면 같이 시작돼요.';
+    ? '같이 할 게임을 골라주세요!' + aloneBotHint
+    : '방장이 게임을 고르면 같이 시작해요.';
   var activeView = document.querySelector('.view.active');
   var activeIsHome = activeView && activeView.id === 'home';
+  /* 테이블에 있는 사람은 방장이 고른 게임 준비 화면이 안 떠요 (테이블 게임만) */
+  if (typeof TBL !== 'undefined' && TBL.tid) return;
   if (roomCurrentGame) {
     if (activeIsHome && roomCurrentGame !== lastAutoEnteredGame) {
       enterGame(roomCurrentGame);
+    } else if (activeView && activeView.id === 'social' && typeof socGameNotice === 'function') {
+      socGameNotice(roomCurrentGame);   /* 소통방에 있으면 끌려가지 않고 알림만 */
     }
   } else {
     lastAutoEnteredGame = null;
@@ -227,7 +342,7 @@ function applyRoomState(state) {
        방장이 게임을 아직 안 고른 상태(roomCurrentGame이 비어있음)에서 채널 라운지를
        열어도 하트비트가 돌 때마다(1.5~2초마다) "게임이 선택 안 됨 = 다들 홈으로"로
        착각해서 자꾸 홈으로 튕겨나가는 문제가 있었습니다. */
-    if (activeView && activeView.id !== 'home' && activeView.id !== 'channels') {
+    if (activeView && activeView.id !== 'home' && activeView.id !== 'channels' && activeView.id !== 'homework' && activeView.id !== 'social' && activeView.id !== 'tables') {
       clearInterval(pollTimer);
       clearInterval(pixelTickTimer);
       document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
@@ -238,12 +353,13 @@ function applyRoomState(state) {
 
 function renderLobbyPlayers(players) {
   var el = document.getElementById('lobby-players');
-  var amHost = (myPlayerId === roomHostId);
+  var amHost = (myPlayerId === ROOM_SERVER_HOST) && !(typeof HOST_FREE !== 'undefined' && HOST_FREE);
   var html = players.map(function (p) {
-    var isHost = p.id === roomHostId;
+    var isHost = p.id === ROOM_SERVER_HOST && !(typeof HOST_FREE !== 'undefined' && HOST_FREE);
     var isMe = p.id === myPlayerId;
+    var tb = typeof tblBadge === 'function' ? tblBadge(p.id) : '';
     var row = '<div class="lobby-player" style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;">';
-    row += '<span>' + (isHost ? '👑 ' : '') + esc(p.name) + (isMe ? ' (나)' : '') + '</span>';
+    row += '<span>' + (isHost ? '👑 ' : '') + esc(p.name) + (isMe ? ' (나)' : '') + tb + (p.away && !isMe ? ' <small style="opacity:.6">💤 잠깐 자리 비움</small>' : '') + '</span>';
     if (amHost && !isMe) {
       row += '<span>' +
         '<button class="btn btn-ghost" onclick="delegateHost(\'' + p.id + '\')">위임</button> ' +
@@ -257,6 +373,7 @@ function renderLobbyPlayers(players) {
 }
 
 function hostSelectGame(gameId) {
+  if (typeof TBL !== 'undefined' && TBL.tid) { if (typeof tblOwnerStart === 'function') tblOwnerStart(gameId); return; }
   if (myPlayerId !== roomHostId || !cloudServerUrl) return;
   fetch(cloudServerUrl + '/api/room/select-game', {
     method: 'POST',
@@ -293,6 +410,10 @@ function delegateHost(targetId) {
 
 function leaveRoomLocal() {
   clearInterval(roomHeartbeatTimer);
+  if (typeof pjStopAll === 'function') pjStopAll();
+  if (typeof socStop === 'function') socStop();
+  if (typeof tblStop === 'function') tblStop();
+  if (typeof ssUnmount === 'function') ssUnmount();
   stopGroupWidget();
   stopGameMembersBar();
   chLeaveCurrentChannel();
@@ -349,21 +470,90 @@ document.getElementById('in-server').addEventListener('blur', function(e){
 if (document.getElementById('in-server').value) {
   cloudServerUrl = normalizeServerUrl(document.getElementById('in-server').value);
 }
+/* 닉네임·방 코드·서버 주소 칸에서 엔터를 누르면 바로 입장 (서버 주소를 방금 고쳤으면 연결 확인 후 입장) */
+['in-name', 'in-room', 'in-server'].forEach(function (id) {
+  document.getElementById(id).addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    var jb = document.getElementById('btn-join-room');
+    if (!jb || jb.style.display === 'none' || this.disabled) return;
+    e.preventDefault();
+    var srv = document.getElementById('in-server');
+    var url = normalizeServerUrl(srv.value);
+    if (url !== cloudServerUrl || cloudStatus !== 'connected') {
+      clearTimeout(serverInputDebounce);
+      srv.value = url; cloudServerUrl = url; saveServerUrl(url);
+      checkCloudServer(url).then(function (ok) { if (ok) joinRoom(); });
+    } else joinRoom();
+  });
+});
 
 /* 온라인에서만 할 수 있는 게임 카드들 - 혼자하기에서는 숨깁니다.
    예전엔 카드마다 따로 style.display를 껐다 켰다 해서, 새 온라인 전용 게임을 추가할 때마다
    "온라인 모드로 다시 보이게 하는 줄"을 깜빡하기 쉬웠습니다(실제로 findx가 이 버그를 겪었음).
    지금은 배열 하나로 관리해서 새 온라인 전용 게임은 이 배열에만 추가하면 됩니다. */
-var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-sudoku', 'card-bomb', 'card-quiz', 'card-mafia', 'card-werewolf', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-land'];
+var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-blind', 'card-quiz', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-dobble', 'card-catch', 'card-wasd', 'card-bell', 'card-rummi', 'card-goose', 'card-land', 'card-wheelrace'];
 /* 반대로 혼자하기에서만 할 수 있는 게임 카드들 - 온라인에서는 숨깁니다.
    (2026-10-24: 혼자하기 모드는 영어 낱말 찾기 전용으로 정리 - 나머지 게임은 온라인에서만) */
-var SOLO_ONLY_CARD_IDS = ['card-wordsearch', 'card-stork', 'card-arrows', 'card-mermaid'];
+var SOLO_ONLY_CARD_IDS = ['card-ballz', 'card-codetype', 'card-blockpop', 'card-pzshop', 'card-bento', 'card-sudoku', 'card-wordsearch', 'card-stork', 'card-arrows', 'card-mermaid', 'card-pharm', 'card-mochi', 'card-halme'];
+
+/* 첫 화면의 '📚 과제하기': 온라인 입장 화면을 그대로 쓰되, 지난번 과제방 코드/이름을 채워 두고
+   입장하면 바로 과제방이 열려요. (과제방은 매번 같은 방 코드로 들어와야 목록이 이어져요) */
+var HW_MODE = false;
+/* 💬 소통방: 화면 공유 · 채팅 · 같이 게임 · 후원 (social.js) */
+var SOC_MODE = false;
+/* 🎰 도박방: 혼자 하기/온라인과 따로 있는 별도 모드 (모드 고르는 화면에서 바로 들어가요) */
+function chooseCasinoMode() {
+  HW_MODE = false; SOC_MODE = false;
+  playMode = null;
+  enterGame('casino');
+}
+
+/* 첫 화면의 '🌿 힐링 공간': 게임이 아닌 쉬어 가는 놀이들만 따로 모아 보여줘요 (혼자 하기처럼 바로 들어가요) */
+function chooseHealMode() {
+  chooseMode('solo');
+  document.getElementById('card-grid').style.display = 'none';
+  var g = document.getElementById('heal-grid'); g.style.display = '';
+  g.querySelectorAll('.game-card').forEach(function (card, i) { var ic = card.querySelector('.game-icon'); if (ic) ic.textContent = String(i + 1); });
+  document.getElementById('home-footer').textContent = '힐링 공간이에요. 어항 · 별 · 고양이는 서버에 연결돼 있으면 모두와 함께 봐요.';
+}
+
+/* 첫 화면의 '💬 소통방': 온라인 입장 화면을 그대로 쓰고, 입장하면 바로 소통방이 열려요 */
+function chooseSocialMode() {
+  chooseMode('online');
+  SOC_MODE = true;
+  var room = null, name = null;
+  try { room = localStorage.getItem('gamehub_soc_room'); name = localStorage.getItem('gamehub_soc_name'); } catch (e) {}
+  if (room) { document.getElementById('in-room').value = room; me.room = room; }
+  if (name && !document.getElementById('in-name').value) { document.getElementById('in-name').value = name; me.name = name; }
+  document.getElementById('btn-join-room').textContent = '💬 소통방 입장하기';
+  document.getElementById('home-footer').textContent = '소통방은 같은 방 코드로 들어와요. 화면 공유 · 채팅 · 같이 게임 · 후원을 할 수 있어요.';
+  updateIdStatus();
+}
+
+function chooseHomeworkMode() {
+  chooseMode('online');
+  HW_MODE = true;
+  var room = null, name = null;
+  try { room = localStorage.getItem('gamehub_hw_room'); name = localStorage.getItem('gamehub_hw_name'); } catch (e) {}
+  if (room) { document.getElementById('in-room').value = room; me.room = room; }
+  if (name && !document.getElementById('in-name').value) { document.getElementById('in-name').value = name; me.name = name; }
+  document.getElementById('btn-join-room').textContent = '📚 과제방 입장하기';
+  document.getElementById('home-footer').textContent = '과제방은 매번 같은 방 코드로 들어와요. (지난번 코드를 기억해 뒀어요)';
+  updateIdStatus();
+}
 
 function chooseMode(mode) {
+  HW_MODE = false; SOC_MODE = false;
+  var bbh = document.getElementById('btn-back-soc'); if (bbh) bbh.style.display = 'none';
+  var jb = document.getElementById('btn-join-room'); if (jb) jb.textContent = '입장하기';
   playMode = mode;
+  /* 온라인에서 '방장만 고를 수 있어요'로 흐리게 했던 카드를 원래대로 (혼자 하기에서 흐릿하게 보이던 문제) */
+  document.querySelectorAll('#card-grid .game-card.disabled').forEach(function (c) { c.classList.remove('disabled'); });
   document.body.classList.toggle('is-online', mode === 'online');
   document.getElementById('mode-select').style.display = 'none';
   document.getElementById('mode-back').style.display = '';
+  var hg = document.getElementById('heal-grid'); if (hg) hg.style.display = 'none';
+  if (typeof botMarkCards === 'function') setTimeout(botMarkCards, 0);
   document.getElementById('home-footer').style.display = '';
   if (mode === 'solo') {
     me.name = '나';
@@ -378,9 +568,9 @@ function chooseMode(mode) {
     document.getElementById('lobby-panel').style.display = 'none';
     document.getElementById('online-id-box').style.display = 'none';
     document.getElementById('id-status').style.display = 'none';
-    document.getElementById('home-footer').textContent = '혼자 하기 모드예요. 기록은 저장되지 않고 이 화면을 나가면 사라져요.';
-    ONLINE_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = 'none'; });
-    SOLO_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = ''; });
+    document.getElementById('home-footer').textContent = '혼자 하기 모드예요.';
+    ONLINE_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = ''; });
     renumberGameCards();
   } else {
     document.getElementById('card-grid').style.display = 'none';
@@ -388,9 +578,9 @@ function chooseMode(mode) {
     document.getElementById('lobby-panel').style.display = 'none';
     document.getElementById('online-id-box').style.display = '';
     document.getElementById('id-status').style.display = '';
-    document.getElementById('home-footer').textContent = '닉네임, 방 코드, 서버 주소를 입력하고 "입장하기"를 누르면 대기실로 들어가요. 같은 방 코드로 들어온 친구들과 함께, 방장이 고른 게임을 같이 즐길 수 있어요.';
-    ONLINE_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = ''; });
-    SOLO_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = 'none'; });
+    document.getElementById('home-footer').textContent = '닉네임과 방 코드를 쓰고 입장하면, 같은 방 친구들과 같이 놀 수 있어요.';
+    ONLINE_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = ''; });
+    SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
     renumberGameCards();
     me.room = document.getElementById('in-room').value;
     me.name = document.getElementById('in-name').value.trim();
@@ -405,11 +595,48 @@ function chooseMode(mode) {
    있었습니다("숫자 정렬이 안 맞음"). 그래서 모드를 고를 때마다 지금 실제로 화면에 보이는
    카드만 순서대로 다시 세어서 번호를 새로 매깁니다. 0번 채널 라운지는 게임이 아니라 항상
    0번 고정이라 이 번호 매기기에서 제외합니다. */
+/* 카드 색: 보이는 순서대로 8가지 파스텔 색을 돌려가며 입혀서, 옆 카드끼리 색이 겹치지 않게 */
+var CARD_COLORS = ['#F2C744', '#6FC3DF', '#F2836B', '#B79CE8', '#6FC364', '#E89CC8', '#F2A65A', '#7FD8BE'];
+/* 같이하기: 카드에 필요 인원을 작게 적고, 적은 인원부터 정렬 (혼자하기로 돌아가면 원래 순서) */
+var CARD_PPL_EXTRA = { aquarium: [1, 10], stars: [1, 10], catnap: [1, 10], hamster: [1, 10], duckwalk: [1, 10] };
+function cardPeople(id) {
+  var g = id.replace('card-', ''), t = (typeof TBL_GAMES !== 'undefined' && TBL_GAMES[g]) ? [TBL_GAMES[g].min, TBL_GAMES[g].max] : CARD_PPL_EXTRA[g];
+  return t || null;
+}
+function arrangeGameCards(online) {
+  var grid = document.getElementById('card-grid'); if (!grid) return;
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.game-card'));
+  cards.forEach(function (c, i) { if (c.dataset.ord == null) c.dataset.ord = i; });
+  cards.forEach(function (c) {
+    var tag = c.querySelector('.game-ppl'), pp = online ? cardPeople(c.id) : null;
+    if (!pp) { if (tag) tag.remove(); return; }
+    if (!tag) { tag = document.createElement('small'); tag.className = 'game-ppl'; (c.querySelector('.game-card-top') || c).appendChild(tag); }
+    tag.textContent = pp[0] === pp[1] ? pp[0] + '명' : pp[0] + '~' + pp[1] + '명';
+  });
+  cards.sort(function (a, b) {
+    if (online) {
+      var pa = cardPeople(a.id), pb = cardPeople(b.id);
+      if (!pa !== !pb) return pa ? 1 : -1;   /* 채널처럼 인원 없는 건 맨 앞 */
+      if (pa && pb && (pa[0] !== pb[0] || pa[1] !== pb[1])) return pa[0] - pb[0] || pa[1] - pb[1];
+    }
+    return a.dataset.ord - b.dataset.ord;
+  });
+  cards.forEach(function (c) { grid.appendChild(c); });
+}
 function renumberGameCards() {
+  arrangeGameCards(playMode === 'online');
   var cards = document.querySelectorAll('#card-grid .game-card');
   var n = 1;
+  var ci = 0;
   cards.forEach(function (card) {
-    if (card.id === 'card-channels') return;
+    if (card.style.display === 'none') return;
+    card.style.setProperty('--c', CARD_COLORS[ci % CARD_COLORS.length]);
+    ci++;
+    var nm = card.querySelector('.game-name');
+    if (nm) nm.classList.toggle('long', nm.textContent.trim().length > 7);
+  });
+  cards.forEach(function (card) {
+    if (card.id === 'card-channels' || card.id === 'card-homework') return;
     if (card.style.display === 'none') return;
     var iconEl = card.querySelector('.game-icon');
     if (iconEl) iconEl.textContent = String(n);
@@ -427,6 +654,7 @@ function backToModeSelect() {
   document.getElementById('mode-select').style.display = '';
   document.getElementById('mode-back').style.display = 'none';
   document.getElementById('card-grid').style.display = 'none';
+  document.getElementById('heal-grid').style.display = 'none';
   document.getElementById('btn-join-room').style.display = 'none';
   document.getElementById('lobby-panel').style.display = 'none';
   document.getElementById('online-id-box').style.display = 'none';
@@ -435,8 +663,8 @@ function backToModeSelect() {
   playMode = null;
 }
 
-var ONLINE_ONLY_GAME_IDS = ['sudoku', 'bomb', 'quiz', 'mafia', 'werewolf', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'land'];
-var SOLO_ONLY_GAME_IDS = ['wordsearch', 'stork', 'arrows', 'mermaid'];
+var ONLINE_ONLY_GAME_IDS = ['quiz', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'dobble', 'catch', 'wasd', 'bell', 'blind', 'rummi', 'goose', 'land', 'wheelrace'];
+var SOLO_ONLY_GAME_IDS = ['ballz', 'casino', 'codetype', 'blockpop', 'pzshop', 'bento', 'sudoku', 'wordsearch', 'stork', 'arrows', 'mermaid', 'pharm', 'mochi', 'halme'];
 
 /* 온라인에서 방장이 게임을 골라 들어가면 멤버들은 카드에 있던 설명(게임 방법)을 볼 기회 없이
    바로 게임 화면으로 들어가버리는 문제가 있었습니다. 그래서 온라인 모드에서는 실제 게임 로직을
@@ -461,8 +689,16 @@ var RULES_MANUAL_ID = null;
 
 function rulesRenderPage() {
   var man = (typeof GAME_MANUALS !== 'undefined') ? GAME_MANUALS[RULES_MANUAL_ID] : null;
-  var pages = man ? man.pages : [];
+  var pages = man ? (man.pages || []) : [];
   var textEl = document.getElementById('rules-text');
+  /* 짧은 설명서(한 장): 아이콘 + 한 줄씩 */
+  if (man && man.rules) {
+    textEl.innerHTML = '<ul class="rules-simple">' + man.rules.map(function (r) { return '<li><span class="rs-ic">' + r[0] + '</span><span class="rs-tx">' + r[1] + '</span></li>'; }).join('') + '</ul>';
+    document.getElementById('rules-dots').innerHTML = '';
+    document.querySelector('#rules-overlay .rules-nav').style.display = 'none';
+    return;
+  }
+  document.querySelector('#rules-overlay .rules-nav').style.display = '';
   if (!pages.length) {
     var descEl = document.getElementById('desc-' + RULES_MANUAL_ID);
     textEl.innerHTML = '<div class="rules-page-body"><p>' + esc(descEl ? descEl.textContent : '') + '</p></div>';
@@ -675,6 +911,7 @@ function rulesExit() {
 }
 
 function enterGame(gameId) {
+  if (!document.getElementById(gameId)) return;   /* 지운 게임(예전 버전 방장이 고른 것 등)은 조용히 무시 */
   if (ONLINE_ONLY_GAME_IDS.indexOf(gameId) !== -1 && playMode === 'solo') return;
   if (SOLO_ONLY_GAME_IDS.indexOf(gameId) !== -1 && playMode === 'online') return;
   if (playMode === 'online') {
@@ -683,29 +920,49 @@ function enterGame(gameId) {
   }
   document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); });
   document.getElementById(gameId).classList.add('active');
-  var PILL_IDS = { sudoku: 'sd-room-pill', bomb: 'bm-room-pill', quiz: 'qz-room-pill', mafia: 'mf-room-pill', werewolf: 'ww-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', land: 'ld-room-pill' };
+  var PILL_IDS = { blind: 'bl-room-pill', sudoku: 'sd-room-pill', quiz: 'qz-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', pharm: 'ph-room-pill', mochi: 'mc-room-pill', halme: 'hm-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', dobble: 'db-room-pill', catch: 'cm-room-pill', wasd: 'wd-room-pill', yang: 'yg-room-pill', five: 'fv-room-pill', omok: 'om-room-pill', bell: 'hb-room-pill', rummi: 'rm-room-pill', goose: 'gd-room-pill', land: 'ld-room-pill', bento: 'bt-room-pill', pzshop: 'ps-room-pill', blockpop: 'bp-room-pill', codetype: 'ct-room-pill', casino: 'cs-room-pill', ballz: 'bz-room-pill', wheelrace: 'wr-room-pill', aquarium: 'aq-room-pill', stars: 'st-room-pill', catnap: 'cn-room-pill', hamster: 'hm-room-pill', duckwalk: 'dw-room-pill' };
   var pillId = PILL_IDS[gameId];
   if (pillId && document.getElementById(pillId)) {
-    document.getElementById(pillId).textContent = playMode === 'solo' ? '혼자 하기' : (me.room + ' 방');
+    document.getElementById(pillId).textContent = gameId === 'casino' ? '도박방' : (playMode === 'solo' ? '혼자 하기' : (me.room + ' 방'));
   }
   clearInterval(pollTimer);
   clearInterval(pixelTickTimer);
   var startFn = function () {
     if (gameId === 'sudoku') startSudokuGame();
-    else if (gameId === 'bomb') startBombGame();
     else if (gameId === 'quiz') startQuiz();
-    else if (gameId === 'mafia') startMafiaGame();
-    else if (gameId === 'werewolf') startWerewolfGame();
     else if (gameId === 'hues') startHuesGame();
     else if (gameId === 'tapple') startTappleGame();
     else if (gameId === 'baby') startBabyGame();
     else if (gameId === 'stork') startStorkGame();
     else if (gameId === 'arrows') startArrowsGame();
+    else if (gameId === 'pharm') startPharmGame();
+    else if (gameId === 'mochi') startMochiGame();
+    else if (gameId === 'halme') startHalmeGame();
     else if (gameId === 'mermaid') startMermaidGame();
     else if (gameId === 'relay') startRelayGame();
     else if (gameId === 'bingo') startBingoGame();
     else if (gameId === 'tickbomb') startTickBombGame();
+    else if (gameId === 'dobble') startDobbleGame();
+    else if (gameId === 'catch') startCatchGame();
+    else if (gameId === 'wasd') startWasdGame();
+    else if (gameId === 'omok') startOmokGame();
+    else if (gameId === 'bell') startBellGame();
+    else if (gameId === 'blind') startBlindGame();
+    else if (gameId === 'rummi') startRummiGame();
+    else if (gameId === 'goose') startGooseGame();
     else if (gameId === 'land') startLandGame();
+    else if (gameId === 'bento') startBentoGame();
+    else if (gameId === 'pzshop') startPizzaShop();
+    else if (gameId === 'blockpop') startBlockPop();
+    else if (gameId === 'codetype') startCodeTypeGame();
+    else if (gameId === 'casino') startCasinoGame();
+    else if (gameId === 'ballz') startBallzGame();
+    else if (gameId === 'wheelrace') startWheelRaceGame();
+    else if (gameId === 'aquarium') startAquarium();
+    else if (gameId === 'stars') startStarsNight();
+    else if (gameId === 'catnap') startCatNap();
+    else if (gameId === 'hamster') startHamster();
+    else if (gameId === 'duckwalk') startDuckWalk();
     else if (gameId === 'wordsearch') startWordSearch();
     lastAutoEnteredGame = gameId;
   };
@@ -732,23 +989,38 @@ function enterGame(gameId) {
 var GAME_ROOM_STATE_KEYS = {
   sudoku: ['sudoku'],
   quiz: ['quiz'],
-  mafia: ['mafia'],
-  werewolf: ['werewolf'],
   hues: ['hues'],
   tapple: ['tapple'],
   relay: ['relay'],
   bingo: ['bingo'],
   tickbomb: ['tickbomb'],
-  land: ['land']
+  dobble: ['dobble'],
+  catch: ['catch', 'cm_draw'],
+  wasd: ['wasd'],
+  omok: ['omok'],
+  bell: ['bell'],
+  blind: ['blind'],
+  rummi: ['rummi'],
+  goose: ['goose'],
+  land: ['land'],
+  wheelrace: ['wheelrace'],
+  baby: ['baby_round']
 };
 var GAME_PER_PLAYER_STATE_KEYS = {
-  bomb: 'bomb_p_',
   baby: 'baby_p_',
   quiz: 'quiz_w_',
   relay: 'rl_',
   bingo: 'bg_',
   tickbomb: 'tb_o_',
-  land: 'ld_'
+  dobble: 'db_',
+  catch: 'cm_g_',
+  wasd: 'wd_k_',
+  bell: 'hb_',
+  blind: 'bl_',
+  rummi: 'rm_',
+  goose: 'gd_',
+  land: 'ld_',
+  wheelrace: 'wr_'
 };
 var GAME_VOTE_KEYS = ['sudoku'];
 
@@ -764,6 +1036,7 @@ function resetGameRoomState(gameId) {
 }
 
 function goHome() {
+  if (typeof attRender === 'function') setTimeout(attRender, 0);
   var activeView = document.querySelector('.view.active');
   var leavingGameId = (activeView && activeView.id !== 'home') ? activeView.id : null;
   /* 나가기 버그 수정: 준비 화면(설명서)에서 나가면 아직 "들어간 게임"으로 기록이 안 돼 있어서,
@@ -773,21 +1046,40 @@ function goHome() {
   clearInterval(pollTimer);
   clearInterval(pixelTickTimer);
   stopSudokuTimer();
-  stopBombGame();
   clearInterval(QZ_TIMER_INTERVAL);
   clearTimeout(QZ_ADVANCE_TIMER);
-  stopMafiaGame();
-  stopWerewolfGame();
+  if (typeof botQuizStop === 'function') botQuizStop();   /* 🤖 */
   stopHuesGame();
   stopTappleGame();
   stopBabyGame();
   stopStorkGame();
   stopArrowsGame();
+  if (typeof stopPharmGame === 'function') stopPharmGame();
+  if (typeof stopMochiGame === 'function') stopMochiGame();
+  if (typeof stopHalmeGame === 'function') stopHalmeGame();
   stopMermaidGame();
   stopRelayGame();
   stopBingoGame();
   stopTickBombGame();
+  stopDobbleGame();
+  stopCatchGame();
+  stopWasdGame();
+  stopOmokGame();
+  stopBellGame();
+  stopBlindGame();
+  stopRummiGame();
+  stopGooseGame();
   stopLandGame();
+  if (typeof stopBentoGame === 'function') stopBentoGame();
+  if (typeof stopPizzaShop === 'function') stopPizzaShop();
+  if (typeof stopBlockPop === 'function') stopBlockPop();
+  if (typeof stopCodeTypeGame === 'function') stopCodeTypeGame();
+  if (typeof stopCasinoGame === 'function') stopCasinoGame();
+  if (typeof stopBallzGame === 'function') stopBallzGame();
+  if (typeof stopWheelRaceGame === 'function') stopWheelRaceGame();
+  if (typeof stopAquarium === 'function') stopAquarium();
+  if (typeof stopStarsNight === 'function') stopStarsNight();
+  if (typeof stopCozy === 'function') stopCozy();
   stopWordSearch();
   if (typeof SD_VOTE_STOP === 'function') { SD_VOTE_STOP(); SD_VOTE_STOP = null; }
   document.getElementById('rules-overlay').style.display = 'none';
@@ -802,6 +1094,7 @@ function goHome() {
      다른 사람들 게임을 망치지 않도록 초기화하지 않아요. */
   if (leavingGameId && leavingGameId !== 'channels' && myPlayerId === roomHostId) resetGameRoomState(leavingGameId);
   if (playMode === 'online' && me.room) DBset(rulesReadyKey(), null);
+  if (typeof TBL !== 'undefined' && TBL.tid) { if (typeof tblAfterGameHome === 'function') tblAfterGameHome(); return; }
   if (playMode === 'online' && roomJoined && myPlayerId === roomHostId && roomCurrentGame) {
     hostSelectGame(null);
   }
@@ -814,7 +1107,11 @@ function flashField(id) {
   setTimeout(function(){ el.style.borderBottomColor = ''; }, 900);
 }
 
-function roomKey(game) { return 'room:' + me.room + ':' + game; }
+/* 게임 테이블 안에서는 그 테이블만의 작은 방(방코드_T테이블id)에 저장돼요 → 같은 게임을 여러 테이블에서 따로 해도 안 섞여요.
+   채팅·화면공유·채널·과제방처럼 방 전체가 같이 쓰는 건 roomKeyBase(언제나 큰 방)를 써요. */
+function effRoom() { return (typeof TBL !== 'undefined' && TBL.tid) ? me.room + '_T' + TBL.tid : me.room; }
+function roomKey(game) { return 'room:' + effRoom() + ':' + game; }
+function roomKeyBase(game) { return 'room:' + me.room + ':' + game; }
 
 /* ---------------- 공용: 순위(1등/2등/3등) 리더보드 렌더링 ---------------- */
 var RANK_MEDALS = ['🥇', '🥈', '🥉'];
@@ -823,6 +1120,8 @@ var RANK_MEDALS = ['🥇', '🥈', '🥉'];
 function renderRankBoard(panelId, entries) {
   var panel = document.getElementById(panelId);
   if (!panel) return;
+  /* 내 등수 기억 (게임 끝 분필 보상에 써요) */
+  (entries || []).forEach(function (e, i) { if (e.isMe && typeof LAST_RANK_BOARD !== 'undefined') LAST_RANK_BOARD = { rank: i + 1, n: entries.length, at: Date.now() }; });
   if (!entries || !entries.length) { panel.innerHTML = '<div class="lobby-hint">아직 참가자가 없어요.</div>'; return; }
   var html = entries.map(function (e, i) {
     var rankLabel = i < 3 ? RANK_MEDALS[i] : (i + 1) + '등';
@@ -984,8 +1283,10 @@ var GROUP_LAST_SEEN_COUNT = 0;
 var GROUP_LAST_RENDERED_COUNT = -1;
 var GROUP_TYPING_THROTTLE = 0;
 
-function groupChatKey() { return roomKey('chat'); }
-function groupTypingKey() { return roomKey('typing'); }
+function groupChatKey() { return roomKeyBase('chat'); }           /* 방 전체 채팅 (언제나 큰 방) */
+function groupTableChatKey() { return roomKey('chat'); }         /* 테이블 채팅 (테이블 안에서만) */
+function groupActiveChatKey() { return GROUP_ACTIVE_TAB === 'table' && typeof TBL !== 'undefined' && TBL.tid ? groupTableChatKey() : groupChatKey(); }
+function groupTypingKey() { return roomKeyBase('typing'); }
 
 function startGroupWidget() {
   document.getElementById('group-widget').style.display = '';
@@ -1019,19 +1320,28 @@ function toggleGroupPanel() {
   }
 }
 
+/* 채팅 탭: [전체] 방 모두 / [테이블] 같은 테이블 사람들끼리 */
 function switchGroupTab(tab) {
+  if (tab === 'table' && !(typeof TBL !== 'undefined' && TBL.tid)) { coinToast && coinToast('테이블에 들어가면 테이블 채팅을 쓸 수 있어요'); return; }
   GROUP_ACTIVE_TAB = tab;
   document.getElementById('group-tab-chat').classList.toggle('active', tab === 'chat');
-  document.getElementById('group-tab-members').classList.toggle('active', tab === 'members');
-  document.getElementById('group-chat-tab').style.display = tab === 'chat' ? '' : 'none';
-  document.getElementById('group-members-tab').style.display = tab === 'members' ? '' : 'none';
-  if (tab === 'chat') document.getElementById('group-unread-badge').style.display = 'none';
+  document.getElementById('group-tab-table').classList.toggle('active', tab === 'table');
+  document.getElementById('group-chat-messages').innerHTML = '';
+  GROUP_LAST_RENDERED_COUNT = -1; GROUP_LAST_SEEN_COUNT = 0;
+  document.getElementById('group-chat-input').placeholder = tab === 'table' ? '테이블 사람들에게만 보여요...' : '방 모두에게 보여요...';
+  document.getElementById('group-unread-badge').style.display = 'none';
+  groupPoll();
 }
 
 function groupPoll() {
   if (playMode !== 'online' || !roomJoined) return;
-  DBget(groupChatKey()).then(function (state) {
-    var messages = (state && state.messages) || [];
+  if (GROUP_ACTIVE_TAB === 'table' && !(typeof TBL !== 'undefined' && TBL.tid)) { GROUP_ACTIVE_TAB = 'chat'; switchGroupTab('chat'); return; }
+  var tabEl = document.getElementById('group-tab-table');
+  if (tabEl) { var inT = typeof TBL !== 'undefined' && TBL.tid; tabEl.classList.toggle('off', !inT); }
+  var pollKey = groupActiveChatKey();
+  DBget(pollKey).then(function (state) {
+    if (pollKey !== groupActiveChatKey()) return;
+    var messages = ((state && state.messages) || []).filter(chatVisible);
     groupRenderChat(messages);
     var viewingChat = GROUP_PANEL_OPEN && GROUP_ACTIVE_TAB === 'chat';
     var seenIdx = -1;
@@ -1048,9 +1358,6 @@ function groupPoll() {
       badge.style.display = '';
     }
   });
-  DBget(groupTypingKey()).then(function (typing) {
-    groupRenderMembers(typing || {});
-  });
 }
 
 function groupRenderChat(messages) {
@@ -1064,7 +1371,8 @@ function groupSendChat() {
   var text = input.value.trim();
   if (!text || !roomJoined) return;
   input.value = '';
-  chatSendText(groupChatKey(), text).then(function () { groupPoll(); });
+  chatAutoGrow(input);
+  chatSendText(groupActiveChatKey(), text).then(function () { groupPoll(); });
   groupClearTyping();
 }
 
@@ -1158,9 +1466,6 @@ function gmbRender(typing) {
   var input = document.getElementById('group-chat-input');
   if (!input) return;
   input.addEventListener('input', groupHandleTyping);
-  input.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); groupSendChat(); }
-  });
 })();
 
 

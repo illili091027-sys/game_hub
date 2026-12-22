@@ -35,13 +35,13 @@ var BG_LAST_LINES = -1;
 function bgKey() { return roomKey('bingo'); }
 function bgMyKey() { return roomKey('bg_' + myPlayerId); }
 function bgNorm(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
-function stopBingoGame() { clearInterval(BG_POLL); BG_POLL = null; }
+function stopBingoGame() { clearInterval(BG_POLL); BG_POLL = null; if (typeof botBingoStop === 'function') botBingoStop(); }
 
 function startBingoGame() {
   stopBingoGame();
   BG_STATE = null; BG_MY = null; BG_LAST_LINES = -1;
   document.querySelectorAll('#bingo .bg-phase').forEach(function (el) { el.style.display = 'none'; });
-  var n = (roomPlayersList || []).length;
+  var n = botRoster('bingo').length;   /* 혼자면 🤖 봇이 채워요 (bots.js) */
   if (n < BG_MIN || n > BG_MAX) {
     document.getElementById('bg-error').style.display = '';
     document.getElementById('bg-error').textContent = '빙고 대작전은 ' + BG_MIN + '~' + BG_MAX + '명이 필요해요. 지금 ' + n + '명이에요.';
@@ -49,13 +49,14 @@ function startBingoGame() {
   }
   bgBuildFillGrid();
   var starter = myPlayerId === roomHostId ? bgHostInit() : Promise.resolve();
-  starter.then(function () { bgPoll(); BG_POLL = setInterval(bgPoll, 1000); });
+  starter.then(function () { bgPoll(); BG_POLL = setInterval(bgPoll, 1000); if (botCanFill('bingo')) botNotice('bingo'); });
 }
 
 function bgHostInit(topic) {
-  var order = shuffleArray((roomPlayersList || []).map(function (p) { return p.id; }));
+  var roster = botRoster('bingo');   /* 혼자면 🤖 봇 포함 */
+  var order = shuffleArray(roster.map(function (p) { return p.id; }));
   var names = {};
-  (roomPlayersList || []).forEach(function (p) { names[p.id] = p.name; });
+  roster.forEach(function (p) { names[p.id] = p.name; });
   var st = { gameId: Date.now(), order: order, names: names, topic: topic || BG_TOPICS[Math.floor(Math.random() * BG_TOPICS.length)], phase: 'fill', deadline: Date.now() + BG_FILL_SECONDS * 1000, turnIdx: 0, calls: [], winners: [] };
   return DBset(bgKey(), st);
 }
@@ -83,7 +84,7 @@ function bgPoll() {
     BG_STATE = st;
     if (topicChanged && BG_MY && !BG_MY.ready) document.querySelectorAll('#bg-fill-grid input').forEach(function (i) { i.value = ''; });
     bgRender(st);
-    if (myPlayerId === roomHostId) bgHostCheck(st);
+    if (myPlayerId === roomHostId) botBingoStep(st).then(function () { bgHostCheck(st); });   /* 🤖 봇 판 먼저 갱신 */
   });
 }
 
@@ -139,24 +140,31 @@ function bgBuildFillGrid() {
   });
 }
 
-/* 자동 채우기: 이미 적은 칸은 그대로 두고 빈칸만 주제에 맞는 단어로 채워요 (겹치지 않게) */
+/* 자동 채우기: 누를 때마다 16칸을 주제에 맞는 단어로 새로 채워요 (겹치지 않게) */
 function bgRandomFill() {
   if (!BG_STATE) return;
   var pool;
   if (BG_STATE.topic.indexOf('숫자') === 0) pool = Array.from({ length: 50 }, function (_, i) { return String(i + 1); });
   else pool = (BG_WORDS[BG_STATE.topic] || '').split(' ').filter(Boolean);
   var inputs = Array.prototype.slice.call(document.querySelectorAll('#bg-fill-grid input'));
-  var used = {};
-  inputs.forEach(function (inp) { if (inp.value.trim()) used[bgNorm(inp.value)] = 1; });
-  var cand = shuffleArray(pool.filter(function (w) { return !used[bgNorm(w)]; }));
-  inputs.forEach(function (inp) { if (!inp.value.trim() && cand.length) inp.value = cand.pop(); });
+  /* 누를 때마다 16칸을 전부 새로 섞어 채워요 */
+  var cand = shuffleArray(pool.slice());
+  inputs.forEach(function (inp) { if (cand.length) inp.value = cand.pop(); });
   document.getElementById('bg-fill-err').textContent = '';
 }
 
+function bgFillEmpty() {
+  if (!BG_STATE) return;
+  var pool = BG_STATE.topic.indexOf('숫자') === 0 ? Array.from({ length: 50 }, function (_, i) { return String(i + 1); }) : (BG_WORDS[BG_STATE.topic] || '').split(' ').filter(Boolean);
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('#bg-fill-grid input')), used = {};
+  inputs.forEach(function (inp) { if (inp.value.trim()) used[bgNorm(inp.value)] = 1; });
+  var cand = shuffleArray(pool.filter(function (w) { return !used[bgNorm(w)]; }));
+  inputs.forEach(function (inp) { if (!inp.value.trim() && cand.length) inp.value = cand.pop(); });
+}
 function bgSubmitBoard(force) {
   var st = BG_STATE;
   if (!st || st.phase !== 'fill') return;
-  if (force) bgRandomFill(); // 시간이 다 되면 빈칸은 자동으로 채워서 제출
+  if (force) bgFillEmpty(); // 시간이 다 되면 빈칸만 자동으로 채워서 제출
   var vals = Array.prototype.map.call(document.querySelectorAll('#bg-fill-grid input'), function (i) { return i.value.trim(); });
   var err = document.getElementById('bg-fill-err');
   if (!force) {
@@ -261,10 +269,16 @@ function bgRender(st) {
       html += '<button class="bg-cell' + (m ? ' marked' : '') + (isLast ? ' last' : '') + (myTurn && !m ? ' callable' : '') + '" onclick="bgCall(' + i + ')">' + esc(w) + '</button>';
     });
     document.getElementById('bg-board').innerHTML = html || '<div class="lobby-hint">빙고판을 못 채워서 구경 중이에요</div>';
+    /* 🎲 3D 판 */
+    var cells3 = BG_MY && BG_MY.cells.length ? BG_MY.cells : null, li3 = -1;
+    if (cells3 && lastCall) cells3.forEach(function (w, i) { if (bgNorm(lastCall.word) === bgNorm(w)) li3 = i; });
+    var ok3 = typeof bg3Sync === 'function' && bg3Sync(cells3, myMarks, li3, myTurn);
+    var bw = document.querySelector('#bingo .bg-board-wrap'); if (bw) bw.classList.toggle('bg3d', !!ok3);
     document.getElementById('bg-calls').innerHTML = st.calls.slice().reverse().map(function (c) { return '<span class="bg-call-chip">' + esc(c.word) + '</span>'; }).join('');
     if (st.phase === 'end') {
       document.getElementById('bg-end').style.display = '';
       document.getElementById('bg-end-banner').textContent = '🏆 ' + st.winners.map(function (p) { return st.names[p]; }).join(', ') + ' 빙고 우승!';
+      typeof celebrateWin === 'function' && celebrateWin('bingo:' + st.gameId, st.winners.map(function (p) { return st.names[p]; }), '빙고 대작전');
       document.getElementById('bg-restart-btn').style.display = isHost ? '' : 'none';
     }
   }
