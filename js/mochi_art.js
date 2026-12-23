@@ -482,7 +482,7 @@ function mcaWrapped(g, x, y, s, col, label, t) {
   g.shadowColor = 'rgba(0,0,0,.2)'; g.shadowBlur = 4 * s; g.shadowOffsetY = 2 * s;
   mcaRR(g, -4 * s, 0, 66 * s, 92 * s, 3 * s); g.fillStyle = '#fbf9f4'; g.fill(); g.shadowColor = 'transparent';
   g.fillStyle = '#d8d2c6'; g.beginPath(); g.arc(29 * s, 8 * s, 2.5 * s, 0, 7); g.fill();
-  g.fillStyle = '#3d342e'; g.font = (11 * s) + 'px Jua, sans-serif'; g.textAlign = 'center';
+  g.fillStyle = '#3d342e'; g.font = (11 * s) + 'px LeeSeoyun, "Noto Sans KR", sans-serif'; g.textAlign = 'center';
   var chars = label.replace(/ /g, '').split(''), lines = Math.ceil(chars.length / 7);
   for (i = 0; i < chars.length && i < 14; i++) { var colI = Math.floor(i / 7), rowI = i % 7; g.fillText(chars[i], (29 + (lines > 1 ? (colI ? -8 : 8) : 0)) * s, (24 + rowI * 10.5) * s); }
   g.restore();

@@ -36,7 +36,7 @@ function bg3TileTex(word) {
   g.strokeStyle = 'rgba(120,80,30,.18)'; g.lineWidth = 6; T3.rr(g, 10, 10, 236, 236, 22); g.stroke();
   g.fillStyle = '#3b2a1a'; g.textAlign = 'center'; g.textBaseline = 'middle';
   var w = String(word || ''), fs = w.length <= 2 ? 84 : w.length <= 3 ? 70 : w.length <= 4 ? 56 : w.length <= 6 ? 42 : 34;
-  g.font = 'bold ' + fs + 'px "Jua","Noto Sans KR",sans-serif';
+  g.font = 'bold ' + fs + 'px "LeeSeoyun","Noto Sans KR",sans-serif';
   if (w.length > 6) { var a = w.slice(0, Math.ceil(w.length / 2)), b = w.slice(Math.ceil(w.length / 2)); g.fillText(a, 128, 104); g.fillText(b, 128, 152); }
   else g.fillText(w, 128, 132);
   return T3.tex(c);

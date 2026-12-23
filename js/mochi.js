@@ -406,7 +406,7 @@ function mcDraw(now) {
     /* 주문 받는 중: 작업대엔 남은 반죽만 */
     var nP = Math.max(0, MC.portions || 0);
     for (var pi = 0; pi < nP; pi++) { mcaShadow(g, 230 + pi * 70, 398, 40, 8, .3); items.push({ t: 'dough', x: 230 + pi * 70, y: 378, r: 34, water: D ? D.water : 1, knead: 1 }); }
-    if (!nP) post.push(function () { g.fillStyle = 'rgba(90,60,40,.45)'; g.font = '20px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('반죽이 다 떨어졌어요', 300, 320); });
+    if (!nP) post.push(function () { g.fillStyle = 'rgba(90,60,40,.45)'; g.font = '20px LeeSeoyun, "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.fillText('반죽이 다 떨어졌어요', 300, 320); });
   } else if (MC.active < 0) {
     /* 반죽 */
     if (s === 'water' || s === 'knead') {
@@ -433,7 +433,7 @@ function mcDraw(now) {
         if (MC.swipe) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(MC.swipe.a.x, MC.swipe.a.y); g.lineTo(MC.swipe.b.x, MC.swipe.b.y); g.stroke(); }
         if (!c.prepped) mcKnifeHint(g, now);
       });
-    } else post.push(function () { g.fillStyle = 'rgba(90,60,40,.5)'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('주문을 보고 과일을 골라요', 300, 310); });
+    } else post.push(function () { g.fillStyle = 'rgba(90,60,40,.5)'; g.font = '19px LeeSeoyun, "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.fillText('주문을 보고 과일을 골라요', 300, 310); });
   } else if (s === 'fill' || s === 'fruit' || (s === 'wrap' && c.wrap < 1.0)) {
     var close = s === 'wrap' ? Math.round(c.wrap * 20) / 20 : 0, dropT = an && an.k === 'drop' ? Math.min(1, at / 0.26) : 1;
     mcaShadow(g, bx, by + 58, 160 - close * 70, 26 - close * 8, .28);
@@ -592,15 +592,15 @@ function mcDrawGuests(g, now) {
   g.shadowColor = 'rgba(60,30,10,.25)'; g.shadowBlur = 14; g.shadowOffsetY = 4;
   mcaRR(g, bx, by, bw, bh, 22); g.fillStyle = '#fffdf8'; g.fill(); g.shadowColor = 'transparent';
   g.beginPath(); g.moveTo(bx + 10, by + bh - 40); g.lineTo(bx - 22, by + bh - 10); g.lineTo(bx + 28, by + bh - 18); g.closePath(); g.fill();
-  g.fillStyle = '#4a3028'; g.textAlign = 'left'; g.font = '17px Jua, sans-serif';
+  g.fillStyle = '#4a3028'; g.textAlign = 'left'; g.font = '17px LeeSeoyun, "Noto Sans KR", sans-serif';
   var lines = String(text).split('\n'), ty = by + 32;
-  lines.forEach(function (ln, li) { if (li) { g.fillStyle = '#d0573f'; g.font = '15px Jua, sans-serif'; } mcWrapText(g, ln, bx + 18, ty, bw - 36, 21); ty += 22 * Math.max(1, Math.ceil(g.measureText(ln).width / (bw - 36))); });
+  lines.forEach(function (ln, li) { if (li) { g.fillStyle = '#d0573f'; g.font = '15px LeeSeoyun, "Noto Sans KR", sans-serif'; } mcWrapText(g, ln, bx + 18, ty, bw - 36, 21); ty += 22 * Math.max(1, Math.ceil(g.measureText(ln).width / (bw - 36))); });
   if (showOrder) {
     /* 주문한 떡 단면 + 만드는 법 */
     var mini = typeof m3Mini === 'function' && m3Ok() ? m3Mini(G.menu, 140, 125) : null, my = by + bh - 70;
     g.fillStyle = 'rgba(242,164,143,.14)'; mcaRR(g, bx + 12, my - 4, bw - 24, 64, 14); g.fill();
     if (mini) g.drawImage(mini, bx + 16, my - 6, 76, 68); else mcaCut(g, bx + 54, my + 50, 0.24, mcIdeal(G.menu), 1);
-    g.fillStyle = '#5a4038'; g.font = '14px Jua, sans-serif'; mcWrapText(g, mcRecipeText(G.menu), bx + 100, my + 26, bw - 120, 18);
+    g.fillStyle = '#5a4038'; g.font = '14px LeeSeoyun, "Noto Sans KR", sans-serif'; mcWrapText(g, mcRecipeText(G.menu), bx + 100, my + 26, bw - 120, 18);
   }
   g.restore();
 }

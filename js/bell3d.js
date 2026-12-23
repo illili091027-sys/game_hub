@@ -56,7 +56,7 @@ function hb3BackTex() {
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6;
   for (var i = -400; i < 400; i += 26) { g.beginPath(); g.moveTo(14 + i, 14); g.lineTo(14 + i + 336, 350); g.stroke(); }
   g.fillStyle = '#fffdf7'; g.beginPath(); g.ellipse(128, 182, 70, 46, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#d23c3c'; g.font = 'bold 34px "Jua","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('할리갈리', 128, 184);
+  g.fillStyle = '#d23c3c'; g.font = 'bold 34px "LeeSeoyun","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('할리갈리', 128, 184);
   var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
 }
 var HB3_FRUIT_IMG = {};
@@ -90,16 +90,16 @@ function hb3FrontTex(c) {
 }
 function hb3LabelTex(text, sub, color, on) {
   var c = hb3Canvas(512, 128), g = c.getContext('2d');
-  g.font = 'bold 46px "Jua","Noto Sans KR",sans-serif';
+  g.font = 'bold 46px "LeeSeoyun","Noto Sans KR",sans-serif';
   var w = Math.min(500, g.measureText(text).width + (sub ? g.measureText(sub).width * .7 + 40 : 0) + 110);
   var x0 = (512 - w) / 2;
   g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
   g.fillStyle = on ? '#ffca28' : '#ffffff'; hb3RR(g, x0, 18, w, 92, 46); g.fill(); g.shadowColor = 'transparent';
   if (on) { g.strokeStyle = '#fff'; g.lineWidth = 6; hb3RR(g, x0, 18, w, 92, 46); g.stroke(); }
   g.fillStyle = color; g.beginPath(); g.arc(x0 + 46, 64, 30, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 34px "Jua","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.slice(0, 1), x0 + 46, 66);
-  g.textAlign = 'left'; g.fillStyle = on ? '#4a3200' : '#263238'; g.font = 'bold 42px "Jua","Noto Sans KR",sans-serif'; g.fillText(text, x0 + 88, 66);
-  if (sub) { var tw = g.measureText(text).width; g.font = '30px "Jua","Noto Sans KR",sans-serif'; g.fillStyle = on ? '#6b4b00' : '#78909c'; g.fillText(sub, x0 + 100 + tw, 68); }
+  g.fillStyle = '#fff'; g.font = 'bold 34px "LeeSeoyun","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.slice(0, 1), x0 + 46, 66);
+  g.textAlign = 'left'; g.fillStyle = on ? '#4a3200' : '#263238'; g.font = 'bold 42px "LeeSeoyun","Noto Sans KR",sans-serif'; g.fillText(text, x0 + 88, 66);
+  if (sub) { var tw = g.measureText(text).width; g.font = '30px "LeeSeoyun","Noto Sans KR",sans-serif'; g.fillStyle = on ? '#6b4b00' : '#78909c'; g.fillText(sub, x0 + 100 + tw, 68); }
   var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 }
 

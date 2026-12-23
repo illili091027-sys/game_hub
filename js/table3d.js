@@ -113,7 +113,7 @@ var T3 = (function () {
   function label(text, opt) {
     opt = opt || {};
     var c = canvas(512, 128), g = c.getContext('2d');
-    g.font = 'bold 46px "Jua","Noto Sans KR",sans-serif';
+    g.font = 'bold 46px "LeeSeoyun","Noto Sans KR",sans-serif';
     var w = Math.min(500, g.measureText(text).width + 70), x0 = (512 - w) / 2;
     g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
     g.fillStyle = opt.bg || '#ffffff'; rr(g, x0, 18, w, 92, 46); g.fill(); g.shadowColor = 'transparent';

@@ -48,7 +48,7 @@ function db3BackTex() {
   g.fillStyle = '#e8553e'; g.beginPath(); g.arc(256, 256, 230, 0, 7); g.fill();
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 10;
   for (var r = 60; r < 230; r += 34) { g.beginPath(); g.arc(256, 256, r, 0, 7); g.stroke(); }
-  g.fillStyle = '#fff'; g.font = 'bold 74px "Jua","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('얼른 버려!', 256, 262);
+  g.fillStyle = '#fff'; g.font = 'bold 74px "LeeSeoyun","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('얼른 버려!', 256, 262);
   return T3.tex(c);
 }
 function db3FaceTex(lay) {
