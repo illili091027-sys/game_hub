@@ -442,8 +442,14 @@ function mcaTable(w, h, k) {
   g.save(); g.shadowColor = 'rgba(0,0,0,.14)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
   mcaRR(g, -200, -98, 400, 196, 6); g.fillStyle = '#fbfaf7'; g.fill(); g.restore();
   g.save(); mcaRR(g, -200, -98, 400, 196, 6); g.clip();
-  g.strokeStyle = 'rgba(160,150,135,.10)'; g.lineWidth = 1; for (i = -100; i < 100; i += 4) { g.beginPath(); g.moveTo(-200, i); g.lineTo(200, i); g.stroke(); } for (i = -200; i < 200; i += 4) { g.beginPath(); g.moveTo(i, -98); g.lineTo(i, 98); g.stroke(); }
-  g.strokeStyle = 'rgba(160,150,135,.18)'; g.lineWidth = 1; mcaRR(g, -190, -88, 380, 176, 4); g.stroke();
+  /* 삼베 면보: 가는 실이 엮인 결 + 부드러운 주름 + 가장자리 갈색 줄 */
+  for (i = -100; i < 100; i += 2.2) { g.fillStyle = 'rgba(150,135,110,' + (.035 + rnd() * .05) + ')'; g.fillRect(-200, i, 400, .9); }
+  for (i = -200; i < 200; i += 2.2) { g.fillStyle = 'rgba(150,135,110,' + (.03 + rnd() * .045) + ')'; g.fillRect(i, -100, .9, 200); }
+  for (i = 0; i < 60; i++) { g.fillStyle = 'rgba(120,100,70,.10)'; g.fillRect(-200 + rnd() * 400, -100 + rnd() * 200, 3 + rnd() * 10, .8); }   /* 굵은 실 마디 */
+  var fold = g.createLinearGradient(-200, -98, 200, 98); fold.addColorStop(0, 'rgba(255,255,255,.35)'); fold.addColorStop(.35, 'rgba(0,0,0,.03)'); fold.addColorStop(.55, 'rgba(255,255,255,.25)'); fold.addColorStop(.8, 'rgba(0,0,0,.05)'); fold.addColorStop(1, 'rgba(255,255,255,.2)');
+  g.fillStyle = fold; g.fillRect(-200, -100, 400, 200);
+  g.strokeStyle = 'rgba(150,105,60,.38)'; g.lineWidth = 2; mcaRR(g, -186, -84, 372, 168, 3); g.stroke();
+  g.strokeStyle = 'rgba(150,105,60,.22)'; g.lineWidth = 1; mcaRR(g, -181, -79, 362, 158, 2); g.stroke();
   /* 덧가루 */
   g.fillStyle = 'rgba(255,255,255,.9)'; for (i = 0; i < 160; i++) { var a = rnd() * 6.283, r = Math.sqrt(rnd()) * 150; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r * .55, .6 + rnd() * 1.4, 0, 7); g.fill(); }
   g.restore(); g.restore();

@@ -23,23 +23,43 @@ function saveServerUrl(url) {
   try { localStorage.setItem('gamehub_server_url', url); } catch (e) {}
 }
 
+/* 서버 연결 확인.
+   무료 서버(Render)는 한동안 아무도 안 쓰면 잠들어서, 깨어나는 데 10초~1분이 걸려요.
+   예전엔 한 번만 물어보고 바로 '연결 실패'가 떴어요 → 이제는 깨어날 때까지 최대 90초 동안 계속 다시 물어봐요. */
+var cloudCheckPromise = null, cloudCheckStart = 0, cloudCheckTick = null;
+function cloudPingOnce(url, ms) {
+  var ctl = window.AbortController ? new AbortController() : null;
+  var to = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+  return fetch(url + '/api/ping', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { clearTimeout(to); return r.ok; }, function () { clearTimeout(to); return false; });
+}
 function checkCloudServer(url) {
   var myToken = ++cloudCheckToken;
   if (!url) { cloudStatus = 'idle'; updateIdStatus(); return Promise.resolve(false); }
-  cloudStatus = 'pending';
+  cloudStatus = 'pending'; cloudCheckStart = Date.now();
   updateIdStatus();
-  return fetch(url + '/api/ping', { cache: 'no-store' }).then(function(r){
-    if (myToken !== cloudCheckToken) return false;
-    cloudStatus = r.ok ? 'connected' : 'unavailable';
-    updateIdStatus();
-    return r.ok;
-  }).catch(function(){
-    if (myToken !== cloudCheckToken) return false;
-    cloudStatus = 'unavailable';
-    updateIdStatus();
-    return false;
+  clearInterval(cloudCheckTick);
+  cloudCheckTick = setInterval(function () { if (cloudStatus === 'pending') updateIdStatus(); else clearInterval(cloudCheckTick); }, 1000);
+  cloudCheckPromise = new Promise(function (resolve) {
+    (function attempt() {
+      if (myToken !== cloudCheckToken) return resolve(false);
+      cloudPingOnce(url, 25000).then(function (ok) {
+        if (myToken !== cloudCheckToken) return resolve(false);
+        if (ok) { cloudStatus = 'connected'; updateIdStatus(); return resolve(true); }
+        if (Date.now() - cloudCheckStart < 90000) return setTimeout(attempt, 2000);   /* 아직 깨는 중 → 다시 */
+        cloudStatus = 'unavailable'; updateIdStatus(); resolve(false);
+      });
+    })();
   });
+  return cloudCheckPromise;
 }
+/* 페이지를 열자마자 서버를 미리 깨워 둬요 (닉네임 쓰는 동안 깨어나게) */
+(function () {
+  try {
+    var u = (typeof loadSavedServerUrl === 'function' && loadSavedServerUrl()) || 'https://gamehub-server-tfu5.onrender.com';
+    fetch(String(u).replace(/\/+$/, '') + '/api/ping', { cache: 'no-store' }).catch(function () {});
+  } catch (e) {}
+})();
 
 // key: 'room:' + room + ':' + game
 function keyParts(key) {
@@ -111,7 +131,8 @@ function updateIdStatus() {
     return;
   }
   if (cloudStatus === 'pending') {
-    el.textContent = '서버에 연결하는 중이에요...';
+    var sec = Math.round((Date.now() - cloudCheckStart) / 1000);
+    el.textContent = sec < 4 ? '서버에 연결하는 중이에요…' : '⏳ 서버를 깨우는 중이에요… ' + sec + '초 (한동안 아무도 안 쓰면 잠들어서, 처음엔 최대 1분쯤 걸려요)';
     return;
   }
   if (cloudStatus === 'unavailable') {
@@ -182,7 +203,12 @@ function joinRoom() {
   if (!cloudServerUrl) { flashField('in-server'); return; }
   if (!me.name) { flashField('in-name'); return; }
   if (!me.room) { flashField('in-room'); return; }
-  if (cloudStatus !== 'connected') { flashField('in-server'); return; }
+  if (cloudStatus === 'pending' && cloudCheckPromise) {   /* 서버가 깨는 중이면 기다렸다가 자동으로 들어가요 */
+    var jb = document.getElementById('btn-join-room'); if (jb) { jb.disabled = true; jb.setAttribute('data-t', jb.textContent); jb.textContent = '⏳ 서버 깨우는 중…'; }
+    cloudCheckPromise.then(function (ok) { if (jb) { jb.disabled = false; jb.textContent = jb.getAttribute('data-t') || jb.textContent; } if (ok) joinRoom(); });
+    return;
+  }
+  if (cloudStatus !== 'connected') { if (cloudServerUrl) checkCloudServer(cloudServerUrl).then(function (ok) { if (ok) joinRoom(); }); flashField('in-server'); return; }
   myPlayerId = getPlayerId();
   fetch(cloudServerUrl + '/api/room/join', {
     method: 'POST',

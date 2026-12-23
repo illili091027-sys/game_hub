@@ -70,9 +70,18 @@ function accApi(path, method, body, keepalive, noAuth) {
   var opt = { method: method, headers: h, cache: 'no-store' };
   if (body) opt.body = JSON.stringify(body);
   if (keepalive) opt.keepalive = true;
-  return fetch(accServer() + path, opt).then(function (r) {
-    return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
-  });
+  /* 서버가 잠들어 있으면(깨어나는 중 502·503·연결 끊김) 최대 1분 동안 2초마다 다시 해 봐요 */
+  var t0 = Date.now();
+  var go = function () {
+    return fetch(accServer() + path, opt).then(function (r) {
+      if (!keepalive && (r.status === 502 || r.status === 503 || r.status === 504) && Date.now() - t0 < 60000) return new Promise(function (ok) { setTimeout(ok, 2000); }).then(go);
+      return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
+    }, function (e) {
+      if (!keepalive && Date.now() - t0 < 60000) return new Promise(function (ok) { setTimeout(ok, 2000); }).then(go);
+      throw e;
+    });
+  };
+  return go();
 }
 
 /* ---------- 자동 저장 ---------- */

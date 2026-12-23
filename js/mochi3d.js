@@ -10,12 +10,12 @@ function m3Init(W, H) {
   try { r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
   r.setClearColor(0x000000, 0);
   r.outputEncoding = THREE.sRGBEncoding;
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
   var scene = new THREE.Scene();
   var cam = new THREE.OrthographicCamera(0, W, H, 0, -2000, 2000); cam.position.z = 1000;
   /* 따뜻하고 부드러운 스튜디오 조명 */
-  scene.add(new THREE.HemisphereLight(0xfff6ec, 0xa89380, 0.3));
-  var key = new THREE.DirectionalLight(0xfff0dc, 2.1); key.position.set(-520, 380, 330); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xfff6ec, 0x9a8470, 0.2));
+  var key = new THREE.DirectionalLight(0xffeccf, 2.3); key.position.set(-520, 380, 330); scene.add(key);
   var fill = new THREE.DirectionalLight(0xe8f0ff, 0.35); fill.position.set(400, 100, 300); scene.add(fill);
   var rim = new THREE.DirectionalLight(0xffffff, 0.35); rim.position.set(200, 300, -400); scene.add(rim);
   try { scene.environment = m3Env(r); } catch (e) {}
@@ -27,9 +27,9 @@ function m3Init(W, H) {
 function m3Size(k) { if (!M3) return; var w = Math.round(M3.W * k), h = Math.round(M3.H * k); if (M3.cv.width !== w || M3.cv.height !== h) { M3.r.setPixelRatio(1); M3.r.setSize(w, h, false); } }
 /* 사실적인 재질: 키 이름으로 질감(울퉁불퉁 무늬 · 벨벳 · 코팅 광택)을 정해요 */
 var M3_LOOK = {
-  skin: { sheen: .8, sheenC: '#ffffff', sheenR: .6, bump: 'powder', bs: .6 },
-  dome: { sheen: .9, sheenC: '#ffffff', sheenR: .55, bump: 'powder', bs: .7 },
-  dough: { sheen: .5, sheenC: '#ffffff', sheenR: .7, bump: 'powder', bs: 1.2 },
+  skin: { sheen: .35, sheenC: '#fff8f0', sheenR: .5, bump: 'powder', bs: .8, env: .32 },
+  dome: { sheen: .4, sheenC: '#fff8f0', sheenR: .5, bump: 'powder', bs: .9, env: .32 },
+  dough: { sheen: .3, sheenC: '#fff8f0', sheenR: .6, bump: 'powder', bs: 1.4, env: .32 },
   straw: { cc: .6, ccr: .25, bump: 'dimple', bs: .5 },
   strawin: { cc: .2 },
   seed: { cc: .3 },
@@ -71,7 +71,7 @@ function m3Mat(key, col, opt) {
   if (L.sheen) { m.sheen = L.sheen; m.sheenColor = new THREE.Color(L.sheenC || '#ffffff').convertSRGBToLinear(); m.sheenRoughness = L.sheenR || .6; }
   if (L.cc) { m.clearcoat = L.cc; m.clearcoatRoughness = L.ccr == null ? .3 : L.ccr; }
   if (L.bump) { m.bumpMap = m3Noise(L.bump); m.bumpScale = L.bs || 1; }
-  m.envMapIntensity = opt.metal ? 1.2 : .55;
+  m.envMapIntensity = opt.metal ? 1.2 : (L.env != null ? L.env : .55);   /* 하얀 떡은 반사를 줄여서 입체감(그늘)이 살게 */
   if (opt.emi) { m.emissive = new THREE.Color(opt.emi).convertSRGBToLinear(); m.emissiveIntensity = (opt.ei || .08) * .6; }
   if (opt.map) m.map = opt.map;
   if (opt.side) m.side = opt.side;
@@ -273,7 +273,7 @@ function m3Render(st, k) {
   if (!m3Init(600, 480)) return null;
   m3Size(k);
   m3Clear();
-  var R = M3.root, skinM = m3Mat('skin', '#fbf3ea', { rough: .9, emi: '#ffe8d6', ei: .1 });
+  var R = M3.root, skinM = m3Mat('skin', '#f6ece0', { rough: .9, emi: '#ffe8d6', ei: .05 });
   (st.items || []).forEach(function (it) {
     var o;
     if (it.t === 'dough') {
@@ -286,10 +286,26 @@ function m3Render(st, k) {
     } else if (it.t === 'bowl') {
       var bp = []; for (var i = 0; i <= 12; i++) { var tt = i / 12; bp.push(new THREE.Vector2(60 + tt * 95, tt * 70)); } bp.push(new THREE.Vector2(158, 70)); bp.push(new THREE.Vector2(152, 66));
       for (i = 12; i >= 0; i--) { tt = i / 12; bp.push(new THREE.Vector2(54 + tt * 92, 4 + tt * 62)); }
-      o = new THREE.Mesh(new THREE.LatheGeometry(bp, 48), m3Mat('bowl', '#e8eef0', { rough: .25, metal: .55 }));
-      m3At(o, it.x, it.y + 40, -40); o.rotation.x = M3_TILT + .1; o.material.side = THREE.DoubleSide;
+      /* 하얀 유약 도자기 그릇 + 테두리에 청자색 띠 */
+      var bm = M3.mats.bowlC || (M3.mats.bowlC = new THREE.MeshPhysicalMaterial({ color: 0xf7f3ea, roughness: .22, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, side: THREE.DoubleSide }));
+      o = new THREE.Group();
+      o.add(new THREE.Mesh(new THREE.LatheGeometry(bp, 64), bm));
+      var rimB = new THREE.Mesh(new THREE.TorusGeometry(156, 3.2, 12, 96), M3.mats.bowlR || (M3.mats.bowlR = new THREE.MeshPhysicalMaterial({ color: 0x7fa9a4, roughness: .25, clearcoat: 1 })));
+      rimB.rotation.x = Math.PI / 2; rimB.position.y = 69; o.add(rimB);
+      var band = new THREE.Mesh(new THREE.CylinderGeometry(141, 132, 7, 64, 1, true), M3.mats.bowlR); band.position.y = 52; o.add(band);
+      var foot = new THREE.Mesh(new THREE.CylinderGeometry(62, 66, 10, 48), bm); foot.position.y = -2; o.add(foot);
+      m3At(o, it.x, it.y + 40, -40); o.rotation.x = M3_TILT + .1;
     } else if (it.t === 'board') {
-      o = new THREE.Mesh(new THREE.BoxGeometry(320, 20, 200, 1, 1, 1), m3Mat('board', '#d9b083', { rough: .75 }));
+      /* 원목 도마: 나뭇결 그림 + 둥근 모서리 */
+      if (!M3.mats.boardW) {
+        var wc = document.createElement('canvas'); wc.width = 512; wc.height = 320; var wg = wc.getContext('2d');
+        var gr0 = wg.createLinearGradient(0, 0, 512, 0); gr0.addColorStop(0, '#d8ad78'); gr0.addColorStop(.5, '#e3bb86'); gr0.addColorStop(1, '#d4a670'); wg.fillStyle = gr0; wg.fillRect(0, 0, 512, 320);
+        for (var q = 0; q < 140; q++) { var yy = Math.random() * 320, am = 2 + Math.random() * 5, ph = Math.random() * 6; wg.strokeStyle = 'rgba(120,70,30,' + (.04 + Math.random() * .08) + ')'; wg.lineWidth = .6 + Math.random() * 1.4; wg.beginPath(); for (var xx = 0; xx <= 512; xx += 16) { var y2 = yy + Math.sin(xx / 120 + ph) * am; if (xx) wg.lineTo(xx, y2); else wg.moveTo(xx, y2); } wg.stroke(); }
+        var wt = new THREE.CanvasTexture(wc); wt.encoding = THREE.sRGBEncoding;
+        M3.mats.boardW = new THREE.MeshStandardMaterial({ map: wt, roughness: .62 });
+        M3.mats.boardS = new THREE.MeshStandardMaterial({ color: 0xc0915c, roughness: .7 });
+      }
+      o = new THREE.Mesh(new THREE.BoxGeometry(320, 20, 200, 1, 1, 1), [M3.mats.boardS, M3.mats.boardS, M3.mats.boardW, M3.mats.boardS, M3.mats.boardS, M3.mats.boardS]);
       m3At(o, it.x, it.y + 40, -60); o.rotation.x = .55;
     } else if (it.t === 'fruit') {
       o = m3Fruit(it.f, it.prepped, it.s); m3At(o, it.x, it.y, 80);

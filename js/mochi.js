@@ -322,7 +322,7 @@ function mcPowderCover() { var cells = mcPowderCells(), n = 0; cells.forEach(fun
 function mcPt(e) { var r = MC.cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MC_W, y: (e.clientY - r.top) / r.height * MC_H }; }
 function mcResize() {
   if (!MC || !MC.cv) return;
-  var wrap = document.getElementById('mc-stage'), w = Math.min(640, (wrap && wrap.clientWidth) || Math.min(600, window.innerWidth - 24)), dpr = Math.min(2, window.devicePixelRatio || 1);
+  var wrap = document.getElementById('mc-stage'), w = Math.min(880, (wrap && wrap.clientWidth) || Math.min(600, window.innerWidth - 24), Math.max(320, Math.round((window.innerHeight - 330) * MC_W / MC_H))), dpr = Math.min(2.5, window.devicePixelRatio || 1);   /* 큰 화면에선 더 크게, 선명하게 */
   MC.cv.style.width = w + 'px'; MC.cv.style.height = Math.round(w * MC_H / MC_W) + 'px';
   MC.cv.width = Math.round(w * dpr); MC.cv.height = Math.round(w * MC_H / MC_W * dpr);
   MC.k = MC.cv.width / MC_W;
