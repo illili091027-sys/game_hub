@@ -7,6 +7,7 @@
 var MC = null, MC_RAF = null, MC_AC = null;
 var MC_KEY = 'gamehub_mochi_v2';
 var MC_BATCHES = 2;          /* 하루 = 반죽 2번 = 손님 6명 */
+var MC_PER_DAY = 6;          /* 손님은 한 명씩 들어와요 (좋은 피자, 위대한 피자처럼) */
 var MC_W = 600, MC_H = 480;
 
 var MC_FILLS = {
@@ -78,7 +79,7 @@ function mcShowIntro() {
   var menu = MC_MENU.filter(function (m) { return m.day <= MC.day; });
   var newOnes = MC_MENU.filter(function (m) { return m.day === MC.day; });
   document.getElementById('mc-panel').innerHTML = '<div class="mc-intro"><div class="mc-intro-day">' + MC.day + '일차</div>' +
-    '<div class="mc-intro-sub">반죽 한 번에 찹쌀떡 3개 · 오늘은 손님 ' + (MC_BATCHES * 3) + '명 · 지금까지 번 돈 ' + mcWon(MC.money) + '</div>' +
+    '<div class="mc-intro-sub">손님이 한 명씩 와서 주문해요 · 반죽 한 번에 찹쌀떡 3개 · 오늘은 손님 ' + MC_PER_DAY + '명 · 지금까지 번 돈 ' + mcWon(MC.money) + '</div>' +
     (newOnes.length && MC.day > 1 ? '<div class="mc-new">✨ 새 메뉴: ' + newOnes.map(function (m) { return m.n; }).join(', ') + '</div>' : '') +
     '<div class="mc-menu-grid">' + menu.map(function (m) { return '<div class="mc-menu-item"><canvas class="mc-mini" data-menu="' + m.id + '"></canvas><b>' + m.n + '</b><span>' + mcWon(m.price) + '</span><small>' + mcRecipeText(m) + '</small></div>'; }).join('') + '</div>' +
     '<button class="btn btn-primary mc-big" onclick="mcStartDay()">가게 문 열기 🍡</button>' +
@@ -100,45 +101,90 @@ function mcResetAll() { if (!confirm('1일차부터 다시 할까요? 번 돈도
 
 /* ---------- 하루 · 반죽 한 판 ---------- */
 function mcStartDay() {
-  MC.phase = 'play'; MC.batchNo = 0; MC.dayMoney = 0; MC.dayStars = 0; MC.log = [];
+  MC.phase = 'play'; MC.batchNo = 0; MC.dayMoney = 0; MC.dayStars = 0; MC.log = []; MC.portions = 0; MC.custNo = 0;
+  MC.dough = { water: 0, knead: 0, pour: null, squish: 0 };
+  var faces = MC_GUEST_IMGS.slice().sort(function () { return Math.random() - .5; });
+  MC.faceQ = faces;
   document.getElementById('mc-panel').innerHTML = '';
   document.getElementById('mc-stage').style.display = '';
   mcResize(); mcAudio();
-  mcNewBatch();
+  mcNextCustomer();
 }
-function mcNewBatch() {
-  if (MC.batchNo >= MC_BATCHES) { mcEndDay(); return; }
-  MC.batchNo++;
+/* 손님 말투: 주문을 대화처럼 */
+var MC_SAY = [
+  '{n} 하나 주세요!', '음~ 오늘은 {n}으로 할래요', '{f} 들어간 거 있죠? {n} 주세요!', '여기 {n} 맛집이라면서요? 하나요!',
+  '안녕하세요~ {n} 하나 부탁해요', '친구가 {n} 꼭 먹어 보래서 왔어요', '단면 예쁘게 잘라 주세요! {n}이요', '{n}! 빨리요 배고파요 🥺'
+];
+var MC_REACT = {
+  3: ['우와 단면 미쳤다…! 사진 찍어도 돼요? 📸', '이거 완전 제 스타일이에요! 또 올게요 💕', '말랑말랑 쫀득쫀득! 최고예요!'],
+  2: ['음~ 맛있네요! 다음엔 더 예쁘게요?', '괜찮아요, 잘 먹을게요 😊', '나쁘지 않네요~'],
+  1: ['음… 제가 주문한 거 맞나요?', '이건 좀 아쉽네요…', '흠… 맛은 있는데…'],
+  0: ['이게 뭐예요?! 😠', '주문이랑 완전 달라요!', '…돈 못 내요.']
+};
+function mcSayOrder(m) {
+  var t = MC_SAY[Math.floor(Math.random() * MC_SAY.length)];
+  if (m.fruit === 'none' && t.indexOf('{f}') >= 0) t = MC_SAY[0];
+  return t.replace('{n}', m.n).replace('{f}', m.fruit !== 'none' ? MC_FRUITS[m.fruit].n : '');
+}
+function mcNextCustomer() {
+  if ((MC.log || []).length >= MC_PER_DAY) { mcEndDay(); return; }
+  MC.custNo++;
   var menu = MC_MENU.filter(function (m) { return m.day <= MC.day; });
   var pool = menu.concat(menu.filter(function (m) { return m.day === MC.day; }));
-  var now = performance.now(), base = Math.max(110, 170 - MC.day * 8) * 1000;
-  var faces = MC_GUEST_IMGS.slice().sort(function () { return Math.random() - .5; });
-  var picks = [];
-  for (var q = 0; q < 3; q++) { var m, tries = 0; do { m = pool[Math.floor(Math.random() * pool.length)]; } while (picks.indexOf(m) >= 0 && tries++ < 12); picks.push(m); }
-  MC.guests = [0, 1, 2].map(function (i) {
-    return { menu: picks[i], face: faces[i], col: MC_GUEST_COLS[Math.floor(Math.random() * MC_GUEST_COLS.length)], t0: now, pat: base + i * 45000, enter: now + i * 250, done: false, gone: false, stars: null };
-  });
-  MC.dough = { water: 0, knead: 0, pour: null, squish: 0 };
-  MC.active = -1; MC.cur = null;
-  MC.step = 'water'; MC.anim = null;
+  var base = pool[Math.floor(Math.random() * pool.length)], m = Object.assign({}, base);
+  var extra = '';
+  /* 가끔은 '팥 듬뿍!' 같은 부탁도 해요 */
+  if (m.fill !== 'none' && m.sc < 4 && Math.random() < .25 + MC.day * .04) { m.sc++; extra = MC_FILLS[m.fill].n + ' 듬뿍! (' + m.sc + '숟갈)'; }
+  var now = performance.now(), pat = Math.max(110, 170 - MC.day * 8) * 1000 + (MC.portions <= 0 ? 60000 : 0);
+  var G = { menu: m, face: MC.faceQ[(MC.custNo - 1) % MC.faceQ.length], col: MC_GUEST_COLS[Math.floor(Math.random() * MC_GUEST_COLS.length)],
+    t0: now, pat: pat, enter: now, done: false, gone: false, stars: null, say: mcSayOrder(m) + (extra ? '\n' + extra : ''), accepted: false };
+  MC.guests = [G]; MC.active = -1; MC.cur = null;
+  MC.step = 'order'; MC.anim = null; MC.result = null;
+  mcBeep('drop');
   mcRender();
 }
+/* "네, 만들어 드릴게요!" → 반죽이 없으면 반죽부터, 있으면 바로 떡 만들기 */
+function mcAccept() {
+  var G = MC.guests[0]; if (!G) return;
+  G.accepted = true; mcBeep('tap');
+  if (MC.portions <= 0) {
+    MC.batchNo++;
+    MC.dough = { water: 0, knead: 0, pour: null, squish: 0 };
+    MC.active = -1; MC.step = 'water'; MC.anim = null; mcRender();
+  } else mcNextPortion();
+}
 function mcNextPortion() {
-  var i = MC.guests.findIndex(function (g) { return !g.done && !g.gone; });
-  if (i < 0) { mcNewBatch(); return; }
-  MC.active = i;
+  var G = MC.guests[0];
+  if (!G || G.done || G.gone) { mcLeave(); return; }
+  if (MC.step === 'dividing') MC.portions = 3;
+  MC.portions--;
+  MC.active = 0;
   MC.cur = { fruit: null, prepped: false, fill: null, sc: 0, mixed: false, cnt: 0, wrap: 0, powder: 0, pmap: [], pcells: {}, cutOff: null, cutAng: 0 };
   MC.step = 'prep'; MC.anim = { k: 'pop', t: performance.now() }; MC.cutLine = null; MC.swipe = null; MC.result = null;
   mcRender();
+}
+/* 손님이 나가고 다음 손님 */
+function mcLeave() {
+  var G = MC.guests[0];
+  if (G) G.leaveT = performance.now();
+  MC.step = 'leaving'; mcRender();
+  setTimeout(function () { if (MC && MC.phase === 'play') mcNextCustomer(); }, 650);
 }
 
 /* ---------- 아래쪽 버튼들 ---------- */
 function mcRender() {
   var s = MC.step, c = MC.cur, h = '';
   var list = MC.active < 0 ? MC_BATCH_STEPS : MC_STEPS;
+  if (s === 'order' || s === 'leaving') list = [];
   var steps = list.map(function (k) { var i = list.indexOf(k), j = list.indexOf(s); return '<span class="mc-st' + (i === j ? ' on' : '') + (i < j || s === 'result' ? ' done' : '') + '">' + MC_STEP_NAME[k] + '</span>'; }).join('');
-  if (MC.active >= 0) steps = '<span class="mc-st-who">' + (MC.active + 1) + '번째 떡</span>' + steps;
-  if (s === 'water') {
+  steps = '<span class="mc-st-who">' + (MC.custNo || 1) + '번째 손님</span>' + (MC.active < 0 && list.length ? '<span class="mc-st-who mc-st-dough">반죽 만들기</span>' : '') + steps + '<span class="mc-st-left">반죽 ' + Math.max(0, MC.portions || 0) + '개 남음</span>';
+  if (s === 'order') {
+    var G0 = MC.guests[0];
+    h = '<div class="mc-hint">' + (MC.portions <= 0 ? '반죽이 없어요! 주문을 받으면 <b>반죽부터</b> 만들어요' : '주문을 잘 보고 받아요 · 남은 반죽 ' + MC.portions + '개') + '</div>' +
+      '<div class="mc-btns"><button class="btn btn-primary mc-big" onclick="mcAccept()">🙋 네, 만들어 드릴게요!</button></div>';
+  } else if (s === 'leaving') {
+    h = '';
+  } else if (s === 'water') {
     h = '<div class="mc-hint">찹쌀가루에 물을 부어요. 버튼을 <b>꾹 누르고</b> 있다가 초록 칸에서 떼요</div>' + mcGauge('mc-g', MC.dough.water / 1.5, 0.85 / 1.5, 1.1 / 1.5) +
       '<div class="mc-btns"><button class="mc-hold" id="mc-pour">💧 꾹 눌러서 물 붓기</button></div>';
   } else if (s === 'knead') {
@@ -175,7 +221,7 @@ function mcRender() {
     h = '<div class="mc-result"><div class="mc-stars">' + '★★★'.slice(0, r.stars) + '<span>' + '★★★'.slice(r.stars) + '</span></div>' +
       '<div class="mc-pay">+' + mcWon(r.pay) + (r.tip ? ' <small>(팁 ' + mcWon(r.tip) + ')</small>' : '') + '</div>' +
       '<div class="mc-why">' + (r.notes.length ? r.notes.map(function (x) { return '<span>' + x + '</span>'; }).join('') : '<span class="good">완벽해요! 사진 찍고 싶은 단면이에요 📸</span>') + '</div>' +
-      '<button class="btn btn-primary" onclick="mcNextPortion()">' + (more ? '다음 떡 만들기 →' : MC.batchNo < MC_BATCHES ? '새 반죽 하러 가기 →' : '오늘 정산 보기') + '</button></div>';
+      '<button class="btn btn-primary" onclick="mcLeave()">' + ((MC.log || []).length >= MC_PER_DAY ? '오늘 정산 보기' : '👋 다음 손님 받기 →') + '</button></div>';
   }
   document.getElementById('mc-steps').innerHTML = steps;
   document.getElementById('mc-ctrl').innerHTML = h;
@@ -209,7 +255,7 @@ function mcBindHold(id) {
   };
   b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
 }
-function mcDivide() { MC.anim = { k: 'divide', t: performance.now() }; mcBeep('cut'); MC.step = 'dividing'; mcRender(); setTimeout(mcNextPortion, 1100); }
+function mcDivide() { MC.anim = { k: 'divide', t: performance.now() }; mcBeep('cut'); MC.step = 'dividing'; mcRender(); setTimeout(function () { if (MC && MC.step === 'dividing') mcNextPortion(); }, 1100); }
 
 function mcPickFruit(k) { MC.cur.fruit = k; MC.cur.prepped = !MC_FRUITS[k].prep; MC.anim = { k: 'pop', t: performance.now() }; mcBeep('drop'); mcRender(); }
 function mcUnpick() { MC.cur.fruit = null; MC.cur.prepped = false; MC.cur.cnt = 0; mcRender(); }
@@ -339,9 +385,9 @@ function mcLoop() {
   if (MC.dough) MC.dough.squish *= 0.9;
   /* 기다리다 가는 손님 */
   (MC.guests || []).forEach(function (G, i) {
-    if (!G.done && !G.gone && now - G.t0 > G.pat && !(i === MC.active && (MC.step === 'result' || MC.step === 'serve'))) {
+    if (!G.done && !G.gone && now - G.t0 > G.pat && MC.step !== 'result' && MC.step !== 'serve' && MC.step !== 'leaving') {
       G.gone = true; MC.log.push({ n: G.menu.n, stars: 0, pay: 0, why: '기다리다 갔어요' }); mcToast('😢 손님이 기다리다 갔어요'); mcBeep('bad');
-      if (i === MC.active && MC.step !== 'result') setTimeout(mcNextPortion, 600);
+      G.leaveT = now + 900; setTimeout(function () { if (MC && MC.phase === 'play') mcNextCustomer(); }, 1500);
     }
   });
   mcDraw(now);
@@ -356,7 +402,12 @@ function mcDraw(now) {
   var an = MC.anim, at = an ? (now - an.t) / 1000 : 9, s = MC.step, c = MC.cur, D = MC.dough;
   var bx = 300, by = 312, items = [], post = [];
   var use3 = typeof m3Render === 'function' && m3Ok();
-  if (MC.active < 0) {
+  if (s === 'order' || s === 'leaving') {
+    /* 주문 받는 중: 작업대엔 남은 반죽만 */
+    var nP = Math.max(0, MC.portions || 0);
+    for (var pi = 0; pi < nP; pi++) { mcaShadow(g, 230 + pi * 70, 398, 40, 8, .3); items.push({ t: 'dough', x: 230 + pi * 70, y: 378, r: 34, water: D ? D.water : 1, knead: 1 }); }
+    if (!nP) post.push(function () { g.fillStyle = 'rgba(90,60,40,.45)'; g.font = '20px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('반죽이 다 떨어졌어요', 300, 320); });
+  } else if (MC.active < 0) {
     /* 반죽 */
     if (s === 'water' || s === 'knead') {
       mcaShadow(g, bx, by + 75, 150, 22, .3);
@@ -506,47 +557,52 @@ function mcFlatTop(g, x, y, c, now, close) {
   }
 }
 
-/* 손님 3명 + 주문표 */
+/* 손님 한 명: 걸어 들어와서 말풍선으로 주문해요 */
 function mcDrawGuests(g, now) {
-  (MC.guests || []).forEach(function (G, i) {
-    var ent = Math.max(0, Math.min(1, (now - G.enter) / 400)), x = 100 + i * 200, y = 68 - (1 - mcEaseOut(ent)) * 120;
-    var on = i === MC.active, left = Math.max(0, 1 - (now - G.t0) / G.pat);
-    g.save(); g.globalAlpha = G.gone ? .35 : G.done ? .75 : 1;
-    /* 주문 카드 */
-    g.save(); g.shadowColor = 'rgba(60,30,10,.28)'; g.shadowBlur = on ? 14 : 8; g.shadowOffsetY = 3;
-    mcaRR(g, x - 88, y - 58, 176, 126, 16); g.fillStyle = on ? '#fffaf0' : 'rgba(255,250,240,.92)'; g.fill(); g.restore();
-    if (on) { g.strokeStyle = '#f2a48f'; g.lineWidth = 3; mcaRR(g, x - 88, y - 58, 176, 126, 16); g.stroke(); }
-    /* 손님 (3D 인형) */
-    var fx = x - 54, fy = y - 18;
-    var mood = G.stars != null ? (G.stars >= 3 ? 2 : G.stars >= 2 ? 1 : 0) : left < .3 ? 0 : 1;
-    var IM = mcImg(G.face), bob = Math.sin(now / 420 + i * 2) * 1.6;
-    if (IM) {
-      var hgt = 96, wid = IM.front.width / IM.front.height * hgt, footY = y + 48;
-      mcaShadow(g, fx, footY - 2, wid * .38, 5, .25);
-      var spinT = G.doneT ? (now - G.doneT) / 1100 : 9;
-      if (mood === 2 && spinT < 1 && IM.spinOk) {
-        var fr = Math.min(11, Math.floor(spinT * 12));
-        var sw = 120, sh = 138, hh2 = hgt * 1.02, ww2 = sw / sh * hh2;
-        g.drawImage(IM.spin, fr * sw, 0, sw, sh, fx - ww2 / 2, footY - hh2 - Math.sin(spinT * Math.PI) * 14, ww2, hh2);
-      } else {
-        g.drawImage(IM.front, fx - wid / 2, footY - hgt + bob, wid, hgt - bob);
-      }
-      if (mood === 0 && !G.gone) { g.fillStyle = 'rgba(130,185,240,.9)'; g.beginPath(); g.moveTo(fx + 26, fy - 34); g.quadraticCurveTo(fx + 34, fy - 20, fx + 26, fy - 16); g.quadraticCurveTo(fx + 18, fy - 20, fx + 26, fy - 34); g.fill(); }
-      if (mood === 2 && spinT >= 1) { g.fillStyle = '#ff8fa3'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText('♥', fx + 24 + Math.sin(now / 300) * 2, fy - 40 - ((now / 30) % 10)); }
-    } else {
-      mcaAnimal(g, fx, y + 48, .55, MCA_ANIMAL_KEYS[i % MCA_ANIMAL_KEYS.length], mood, now);
-    }
-    /* 주문한 떡 단면 */
-    var mini = typeof m3Mini === 'function' && m3Ok() ? m3Mini(G.menu, 140, 125) : null;
-    if (mini) g.drawImage(mini, x - 16, y - 58, 100, 90); else mcaCut(g, x + 34, y + 14, 0.32, mcIdeal(G.menu), 1);
-    g.fillStyle = '#5a4038'; g.font = '12.5px Jua, sans-serif'; g.textAlign = 'center';
-    mcWrapText(g, G.menu.n.replace(' 찹쌀떡', ''), x + 34, y + 44, 100, 13);
-    /* 기다림 막대 / 결과 */
-    if (G.done) { g.fillStyle = '#f5b83d'; g.font = '14px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('★★★'.slice(0, G.stars) || '✕', fx, y + 62); }
-    else if (G.gone) { g.fillStyle = '#a05a4a'; g.font = '13px Jua, sans-serif'; g.textAlign = 'center'; g.fillText('갔어요', fx, y + 62); }
-    else { g.fillStyle = 'rgba(0,0,0,.1)'; mcaRR(g, fx - 24, y + 54, 48, 6, 3); g.fill(); g.fillStyle = left > .5 ? '#8fd18f' : left > .25 ? '#f2c14e' : '#ef7b6b'; mcaRR(g, fx - 24, y + 54, 48 * left, 6, 3); g.fill(); }
-    g.restore();
-  });
+  var G = (MC.guests || [])[0]; if (!G) return;
+  var ent = Math.max(0, Math.min(1, (now - G.enter) / 700)), lv = G.leaveT ? Math.max(0, Math.min(1, (now - G.leaveT) / 600)) : 0;
+  var x = 125 + (1 - mcEaseOut(ent)) * 520 - mcEaseOut(lv) * 380, footY = 200;
+  var walking = ent < 1 || lv > 0, left = Math.max(0, 1 - (now - G.t0) / G.pat);
+  var mood = G.stars != null ? (G.stars >= 3 ? 2 : G.stars >= 2 ? 1 : 0) : left < .3 ? 0 : 1;
+  g.save(); g.globalAlpha = G.gone ? .55 : 1;
+  /* 손님 (3D 인형) */
+  var IM = mcImg(G.face), hgt = 168, bob = walking ? Math.abs(Math.sin(now / 110)) * 7 : Math.sin(now / 420) * 2;
+  if (IM) {
+    var wid = IM.front.width / IM.front.height * hgt;
+    mcaShadow(g, x, footY - 2, wid * .36, 8, .3);
+    var spinT = G.doneT ? (now - G.doneT) / 1100 : 9;
+    if (mood === 2 && spinT < 1 && IM.spinOk) {
+      var fr = Math.min(11, Math.floor(spinT * 12)), sw = 120, sh = 138, hh2 = hgt * 1.02, ww2 = sw / sh * hh2;
+      g.drawImage(IM.spin, fr * sw, 0, sw, sh, x - ww2 / 2, footY - hh2 - Math.sin(spinT * Math.PI) * 22, ww2, hh2);
+    } else g.drawImage(IM.front, x - wid / 2, footY - hgt - bob, wid, hgt);
+    if (mood === 0 && !G.gone) { var sx = x + 40, sy = footY - hgt + 30; g.fillStyle = 'rgba(130,185,240,.9)'; g.beginPath(); g.moveTo(sx, sy - 18); g.quadraticCurveTo(sx + 10, sy, sx, sy + 5); g.quadraticCurveTo(sx - 10, sy, sx, sy - 18); g.fill(); }
+    if (mood === 2 && spinT >= 1) { g.fillStyle = '#ff8fa3'; g.font = '22px sans-serif'; g.textAlign = 'center'; g.fillText('♥', x + 44 + Math.sin(now / 300) * 3, footY - hgt + 10 - ((now / 30) % 14)); }
+  } else mcaAnimal(g, x, footY, .9, MCA_ANIMAL_KEYS[MC.custNo % MCA_ANIMAL_KEYS.length], mood, now);
+  /* 기다림 막대 */
+  if (!G.done && !G.gone && ent >= 1) {
+    g.fillStyle = 'rgba(0,0,0,.12)'; mcaRR(g, x - 40, footY + 4, 80, 8, 4); g.fill();
+    g.fillStyle = left > .5 ? '#8fd18f' : left > .25 ? '#f2c14e' : '#ef7b6b'; mcaRR(g, x - 40, footY + 4, 80 * left, 8, 4); g.fill();
+  }
+  g.restore();
+  /* 말풍선: 주문 → (다 만들면) 반응 */
+  if (ent < 1 || lv > 0) return;
+  var text = G.gone ? '너무 오래 걸려서 그냥 갈게요… 😢' : G.react || G.say, pop = Math.min(1, (now - (G.react ? G.doneT : G.enter + 700)) / 300);
+  var bx = 228, by = 22, bw = 352, showOrder = !G.react && !G.gone, bh = showOrder ? 150 : 66;
+  g.save(); g.translate(bx + 20, by + bh); g.scale(.85 + .15 * mcEaseBack(Math.max(0, pop)), .85 + .15 * mcEaseBack(Math.max(0, pop))); g.translate(-(bx + 20), -(by + bh));
+  g.shadowColor = 'rgba(60,30,10,.25)'; g.shadowBlur = 14; g.shadowOffsetY = 4;
+  mcaRR(g, bx, by, bw, bh, 22); g.fillStyle = '#fffdf8'; g.fill(); g.shadowColor = 'transparent';
+  g.beginPath(); g.moveTo(bx + 10, by + bh - 40); g.lineTo(bx - 22, by + bh - 10); g.lineTo(bx + 28, by + bh - 18); g.closePath(); g.fill();
+  g.fillStyle = '#4a3028'; g.textAlign = 'left'; g.font = '17px Jua, sans-serif';
+  var lines = String(text).split('\n'), ty = by + 32;
+  lines.forEach(function (ln, li) { if (li) { g.fillStyle = '#d0573f'; g.font = '15px Jua, sans-serif'; } mcWrapText(g, ln, bx + 18, ty, bw - 36, 21); ty += 22 * Math.max(1, Math.ceil(g.measureText(ln).width / (bw - 36))); });
+  if (showOrder) {
+    /* 주문한 떡 단면 + 만드는 법 */
+    var mini = typeof m3Mini === 'function' && m3Ok() ? m3Mini(G.menu, 140, 125) : null, my = by + bh - 70;
+    g.fillStyle = 'rgba(242,164,143,.14)'; mcaRR(g, bx + 12, my - 4, bw - 24, 64, 14); g.fill();
+    if (mini) g.drawImage(mini, bx + 16, my - 6, 76, 68); else mcaCut(g, bx + 54, my + 50, 0.24, mcIdeal(G.menu), 1);
+    g.fillStyle = '#5a4038'; g.font = '14px Jua, sans-serif'; mcWrapText(g, mcRecipeText(G.menu), bx + 100, my + 26, bw - 120, 18);
+  }
+  g.restore();
 }
 function mcWrapText(g, t, x, y, w, lh) {
   var words = t.split(' '), line = '', lines = [];
@@ -577,6 +633,7 @@ function mcServe() {
   var tip = stars === 3 && left > 0.4 ? Math.round(m.price * 0.2 / 100) * 100 : 0;
   pay += tip;
   G.done = true; G.stars = stars; G.doneT = performance.now();
+  var RL = MC_REACT[stars]; G.react = RL[Math.floor(Math.random() * RL.length)];
   MC.result = { stars: stars, pay: pay, tip: tip, notes: notes, score: score };
   MC.money += pay; MC.dayMoney += pay; MC.dayStars += stars; MC.madeTotal++;
   MC.log.push({ n: m.n, stars: stars, pay: pay });
@@ -605,7 +662,7 @@ function mcEndDay() {
 function mcHud() {
   var h = document.getElementById('mc-hud'); if (!h || !MC) return;
   var done = (MC.log || []).length;
-  h.innerHTML = '<span>📅 ' + MC.day + '일차</span>' + (MC.phase === 'play' ? '<span>🍡 ' + done + ' / ' + (MC_BATCHES * 3) + '</span>' : '') + '<span>💰 ' + mcWon(MC.money) + '</span>';
+  h.innerHTML = '<span>📅 ' + MC.day + '일차</span>' + (MC.phase === 'play' ? '<span>🍡 ' + done + ' / ' + MC_PER_DAY + '</span>' : '') + '<span>💰 ' + mcWon(MC.money) + '</span>';
 }
 function mcToast(t) { var el = document.getElementById('mc-toast'); if (!el) return; el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function mcAudio() { try { MC_AC = MC_AC || new (window.AudioContext || window.webkitAudioContext)(); if (MC_AC.state === 'suspended') MC_AC.resume(); } catch (e) {} return MC_AC; }

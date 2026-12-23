@@ -3451,6 +3451,8 @@ body.pf-noscroll { overflow: hidden; }
 .mc-end-list div span:first-child { flex: 1; }
 .mc-end-st { color: #f5b83d; } .mc-end-st i { font-style: normal; color: #e6dbd0; }
 .mc-st-who { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #f2a48f; color: #fff; margin-right: 4px; }
+.mc-st-dough { background: #c9a27a; }
+.mc-st-left { font-size: 12px; padding: 4px 9px; border-radius: 12px; background: #fff; color: #8a6a5a; margin-left: 4px; border: 1px solid #ecdccc; }
 .mc-gauge-fill.full { background: linear-gradient(90deg, #f6d2a8, #f2a48f); }
 .mc-count { align-self: center; font-size: 14px; color: #9a7060; margin-right: 4px; }
 .mc-pick-big { font-size: 17px; padding: 11px 20px; }
