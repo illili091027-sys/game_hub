@@ -9,7 +9,7 @@
      매기는 번호(cap)로 정해서, 시계가 틀린 기기에서 땅이 안 먹어지던 문제를 없앴어요. */
 var LD_G = 120;                // 판 크기 (120×120칸)
 var LD_SPEED = 8.2;            // 칸/초
-var LD_TURN = 4.4;             // 초당 최대 회전(라디안) → 회전 반지름 약 1.9칸 (U턴해도 내 꼬리에 안 닿아요)
+var LD_TURN = 5.2;             // 초당 최대 회전(라디안) → 회전 반지름 약 1.6칸 (U턴해도 내 꼬리에 안 닿아요)
 var LD_ROUND_MS = 210000;      // 3분 30초
 var LD_RESPAWN_MS = 3000;
 var LD_COLORS = ['#ef5350', '#42a5f5', '#43a047', '#ffa726', '#ab47bc', '#26c6da', '#c0ca33', '#ec407a', '#ffca28', '#26a69a'];
@@ -57,7 +57,7 @@ function startLandGame() {
   starter.then(function () {
     ldPollMain();
     LD_POLL = setInterval(ldPollMain, 1000);
-    LD_NET = setInterval(ldNetTick, 180);
+    LD_NET = setInterval(ldNetTick, 110);   /* 더 자주 주고받아서 친구가 덜 끊겨 보여요 */
     LD_RAF = requestAnimationFrame(ldFrame);
   });
 }
@@ -283,6 +283,7 @@ function ldUnB64(b64) {
   for (var i = 0; i < mask.length; i++) { var c = s.charCodeAt(i >> 3) || 0; if (c & (1 << (i & 7))) mask[i] = 1; }
   return mask;
 }
+var LD_RTT = 150;
 var LD_LAST_PUB = 0, LD_PUB_BUSY = false, LD_PUB_AGAIN = false, LD_FETCH_BUSY = false;
 var LD_PROCESSED = {};
 var LD_OWNER = new Int8Array(LD_G * LD_G).fill(-1), LD_OWNER_LIST = [], LD_OWNER_DIRTY = true;
@@ -293,7 +294,7 @@ var LD_MASK_CACHE = { cap: -1, b64: '' };
 function ldPublish(force) {
   if (!LD || !LD_MAIN) return;
   var now = Date.now();
-  if (!force && now - LD_LAST_PUB < 160) return;
+  if (!force && now - LD_LAST_PUB < 100) return;
   if (LD_PUB_BUSY) { LD_PUB_AGAIN = true; return; }
   LD_LAST_PUB = now;
   /* 땅 모양은 바뀔 때만 다시 만들어요 */
@@ -309,7 +310,7 @@ function ldPublish(force) {
   LD_PUB_BUSY = true;
   DBset(ldMyKey(), {
     gameId: LD.gameId, name: me.name, color: LD.color, char: LD.char,
-    x: Math.round(LD.x * 100) / 100, y: Math.round(LD.y * 100) / 100, a: Math.round(LD.a * 1000) / 1000,
+    x: Math.round(LD.x * 100) / 100, y: Math.round(LD.y * 100) / 100, a: Math.round(LD.a * 1000) / 1000, ta: Math.round(LD.ta * 1000) / 1000,
     alive: LD.alive, t: now,
     mask: LD_MASK_CACHE.b64, cap: LD.cap, trail: LD.trail.slice(-700), pts: sp, hits: LD.hits.slice(),
     score: LD.score || 0, kills: LD.kills, deaths: LD.deaths, killedBy: LD.killedBy
@@ -325,9 +326,11 @@ function ldNetTick() {
   if (LD_FETCH_BUSY) return;
   LD_FETCH_BUSY = true;
   var others = LD_MAIN.order.filter(function (p) { return p !== myPlayerId; });
+  var asked = Date.now();
   DBgetPrefix('ld_', others).then(function (all) {
     LD_FETCH_BUSY = false;
     var now = Date.now();
+    LD_RTT = LD_RTT * 0.8 + Math.min(1000, now - asked) * 0.2;   /* 서버까지 왕복 시간(부드럽게 평균) */
     Object.keys(all).forEach(function (pid) {
       var d = all[pid];
       if (!d || d.gameId !== LD_MAIN.gameId || d.a == null) return;
@@ -354,17 +357,27 @@ function ldNetTick() {
 /* 다른 사람 위치 예측: 받은 위치에서 그 사람이 보던 방향으로 계속 간다고 보고 앞으로 이어 그려요.
    (예전처럼 0.4초 늦은 모습을 그리면, 화면에선 안 닿았는데 죽는 것처럼 보였어요) */
 function ldOtherPredict(d, now) {
-  var e = Math.min(0.4, Math.max(0, (now - d.recvAt) / 1000 + 0.06));
-  var x = d.x + Math.cos(d.a) * LD_SPEED * e, y = d.y + Math.sin(d.a) * LD_SPEED * e;
-  return { x: Math.max(0, Math.min(LD_G, x)), y: Math.max(0, Math.min(LD_G, y)), a: d.a };
+  /* 받은 값이 얼마나 오래된 건지 = 받은 뒤 지난 시간 + 서버를 오가는 시간 + 상대가 올리는 간격의 절반 */
+  var e = Math.min(0.9, Math.max(0, (now - d.recvAt) / 1000 + LD_RTT / 1000 + 0.05));
+  if (!LD_MAIN || now < LD_MAIN.startAt || now >= LD_MAIN.endAt || LD_MAIN.phase === 'end') e = 0;   /* 시작 전·끝난 뒤엔 가만히 */
+  /* 상대가 가리키던 방향(ta)으로 돌면서 가는 모습까지 그대로 따라 그려요 (꺾을 때 덜 튀어요) */
+  var x = d.x, y = d.y, a = d.a, ta = d.ta == null ? d.a : d.ta, st = 0.03;
+  for (var t = 0; t < e; t += st) {
+    var h = Math.min(st, e - t), df = ldAngDiff(a, ta), mt = LD_TURN * h;
+    a += Math.max(-mt, Math.min(mt, df));
+    x += Math.cos(a) * LD_SPEED * h; y += Math.sin(a) * LD_SPEED * h;
+    x = Math.max(0.05, Math.min(LD_G - 0.05, x)); y = Math.max(0.05, Math.min(LD_G - 0.05, y));
+  }
+  return { x: x, y: y, a: a };
 }
 function ldOtherDisplay(pid, d, now, dt) {
   var p = ldOtherPredict(d, now), s = LD_DISP[pid];
   if (!s || Math.abs(s.x - p.x) + Math.abs(s.y - p.y) > 6) s = LD_DISP[pid] = { x: p.x, y: p.y, a: p.a };
-  /* 예측 위치를 부드럽게 따라가요 (갑자기 튀지 않게) */
-  var k = Math.min(1, dt * 9);
+  /* 화면 속 친구는 자기 속도로 계속 움직이고, 예측 위치와 어긋난 만큼만 살살 맞춰요 (뒤처져 보이지 않게) */
+  s.a += ldAngDiff(s.a, p.a) * Math.min(1, dt * 10);
+  if (LD_MAIN && now >= LD_MAIN.startAt && now < LD_MAIN.endAt && LD_MAIN.phase !== 'end') { s.x += Math.cos(s.a) * LD_SPEED * dt; s.y += Math.sin(s.a) * LD_SPEED * dt; }
+  var k = Math.min(1, dt * 6);
   s.x += (p.x - s.x) * k; s.y += (p.y - s.y) * k;
-  s.a += ldAngDiff(s.a, p.a) * k;
   return s;
 }
 
@@ -444,7 +457,7 @@ function ldFrame(ts) {
   LD_RAF = requestAnimationFrame(ldFrame);
   if (!LD || !LD_MAIN || !document.getElementById('land').classList.contains('active')) { ldFrame.last = ts; return; }
   var now = Date.now();
-  var dt = ldFrame.last ? Math.min(0.05, (ts - ldFrame.last) / 1000) : 0.016;
+  var dt = ldFrame.last ? Math.min(0.1, (ts - ldFrame.last) / 1000) : 0.016;
   ldFrame.last = ts;
   var started = now >= LD_MAIN.startAt;
   var ended = now >= LD_MAIN.endAt || LD_MAIN.phase === 'end';
@@ -489,7 +502,8 @@ function ldDraw(dt) {
   var tx = hx * cell - W / 2, ty = hy * cell - H / 2;
   var cs = ldDraw.cam;
   if (!cs || Math.abs(cs.x - tx) > W || Math.abs(cs.y - ty) > H || cs.cell !== cell) cs = ldDraw.cam = { x: tx, y: ty, cell: cell };
-  var ck = Math.min(1, (dt || 0.016) * 12);
+  /* 내 캐릭터는 화면 가운데에 딱 붙어 있어요 (카메라가 늦게 따라오면 덜컹거려 보였어요). 구경할 때만 살살 따라가요 */
+  var ck = (typeof TBL !== 'undefined' && TBL.spectate) ? Math.min(1, (dt || 0.016) * 8) : 1;
   cs.x += (tx - cs.x) * ck; cs.y += (ty - cs.y) * ck;
   var camX = cs.x, camY = cs.y;
   ctx.setTransform(1, 0, 0, 1, 0, 0);

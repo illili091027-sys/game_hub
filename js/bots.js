@@ -226,7 +226,7 @@ function botBingoCall(pid, gameId, turnIdx) {
 }
 
 /* 혼자 있을 때는 🤖 봇과 할 수 있는 게임 이름 맨 뒤에 🤖 를 붙여요 */
-var BOT_CARD_GAMES = Object.keys(BOT_GAMES).concat(['wheelrace']);
+var BOT_CARD_GAMES = [];   /* 봇 표시 없음 (같이 놀기 봇은 전부 껐어요. 오목은 혼자 하기에서만) */
 function botMarkCards() {
   var alone = playMode === 'online' && roomJoined && ((typeof ROOM_ALL_PLAYERS !== 'undefined' && ROOM_ALL_PLAYERS && ROOM_ALL_PLAYERS.length) || (roomPlayersList || []).length) <= 1;
   BOT_CARD_GAMES.forEach(function (g) {

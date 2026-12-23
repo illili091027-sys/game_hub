@@ -70,22 +70,66 @@ var CM_HARD = ['롤러코스터', '회전목마', '관람차', '에스컬레이�
   '피라미드', '에펠탑', '자유의 여신상', '첨성대', '거북선', '만리장성', '블랙홀', '우주정거장', '타임머신', '도깨비', '인어공주', '백설공주', '흥부와 놀부', '토끼와 거북이', '견우와 직녀', '해와 달이 된 오누이',
   '지구온난화', '꿈', '그림자', '메아리', '무지개다리', '번지점프', '스카이다이빙', '서핑', '스노보드', '가위바위보', '팔씨름', '하품', '재채기', '딸꾹질', '잠꼬대', '지각', '시험', '방학', '월요병', '사춘기',
   '와이파이', '배터리 부족', '유튜브', '셀카', '택배', '배달', '편의점 도시락', '분리수거', '대청소', '이사', '산책', '다이어트', '헬스장', '노래방', 'PC방', '찜질방', '목욕탕', '놀이공원', '수족관', '동물원'];
-function cmPickWords(used) {
-  var pool = CM_WORDS.filter(function (w) { return used.indexOf(w) < 0; });
-  if (pool.length < 3) pool = CM_WORDS.slice();
-  var hard = CM_HARD.filter(function (w) { return used.indexOf(w) < 0; });
-  if (!hard.length) hard = CM_HARD.slice();
+
+/* ---- 🎨 주제(테마): 방장이 판 시작할 때 골라요. w = 보통 단어, h = 어려운 단어(3개 중 1개는 꼭 섞여요) ---- */
+var CM_THEMES = {
+  mix: { n: '🎲 전부 섞기', d: '모든 주제에서 골고루' },
+  animal: { n: '🐶 동물', d: '귀여운 동물부터 이상한 동물까지',
+    w: ['고양이', '강아지', '토끼', '코끼리', '기린', '사자', '호랑이', '펭귄', '돼지', '거북이', '상어', '고래', '문어', '뱀', '개구리', '나비', '거미', '원숭이', '판다', '코알라', '캥거루', '하마', '악어', '부엉이', '앵무새', '닭', '오리', '소', '말', '양', '얼룩말', '낙타', '박쥐', '고슴도치', '다람쥐', '햄스터', '달팽이', '꿀벌', '무당벌레', '오징어', '해파리', '불가사리', '게', '새우', '공룡'],
+    h: ['나무늘보', '카멜레온', '오리너구리', '아르마딜로', '미어캣', '플라밍고', '해마', '두더지', '딱따구리', '반딧불이', '개미핥기', '북극곰', '바다사자', '전기뱀장어', '복어'] },
+  food: { n: '🍕 음식', d: '배고파지는 주제',
+    w: ['피자', '햄버거', '라면', '김밥', '떡볶이', '치킨', '아이스크림', '케이크', '도넛', '사과', '바나나', '수박', '딸기', '포도', '계란후라이', '빵', '우유', '팝콘', '핫도그', '초밥', '만두', '짜장면', '삼겹살', '감자튀김', '샌드위치', '스파게티', '붕어빵', '호떡', '솜사탕', '사탕', '초콜릿', '마카롱', '와플', '팥빙수', '컵라면', '주먹밥', '옥수수', '고구마', '당근', '파인애플'],
+    h: ['비빔밥', '부대찌개', '탕후루', '마라탕', '닭강정', '곱창', '김치찌개', '달고나', '훠궈', '오므라이스', '떡국', '삼계탕', '양념게장', '순대', '편의점 도시락'] },
+  school: { n: '🏫 학교생활', d: '교실·급식·시험',
+    w: ['칠판', '분필', '책상', '사물함', '급식', '시험지', '연필', '지우개', '필통', '가방', '실내화', '운동장', '체육복', '교과서', '공책', '자', '가위', '풀', '리코더', '줄넘기', '종', '교실', '복도', '도서관', '보건실', '시간표', '숙제', '알림장'],
+    h: ['수학여행', '졸업식', '입학식', '운동회', '반장 선거', '지각', '벌 청소', '컨닝', '쪽지 시험', '교장선생님 훈화', '급식 줄', '자리 바꾸기', '방학식', '체육대회 계주', '학부모 상담'] },
+  job: { n: '💼 직업', d: '어떤 일을 할까?',
+    w: ['경찰', '소방관', '의사', '간호사', '요리사', '선생님', '가수', '화가', '농부', '어부', '군인', '파일럿', '우주비행사', '택배기사', '미용사', '사진작가', '제빵사', '마술사', '광대', '탐정', '해적', '닌자', '왕', '공주', '기사'],
+    h: ['유튜버', '프로게이머', '아나운서', '바리스타', '수의사', '고고학자', '스턴트맨', '잠수부', '조련사', '환경미화원', '번역가', '웹툰 작가', '마라톤 선수', '심판', '대통령'] },
+  place: { n: '🌍 장소·명소', d: '어디일까?',
+    w: ['학교', '병원', '공항', '바다', '산', '섬', '화산', '사막', '정글', '동굴', '놀이터', '편의점', '도서관', '수영장', '캠핑장', '등대', '성', '다리', '지하철', '버스정류장', '빵집', '꽃집', '경찰서', '소방서', '시장'],
+    h: ['에펠탑', '피라미드', '자유의 여신상', '만리장성', '첨성대', '남산타워', '경복궁', '놀이공원', '워터파크', '찜질방', '노래방', 'PC방', '우주정거장', '남극', '스핑크스'] },
+  sport: { n: '⚽ 스포츠·놀이', d: '몸으로 하는 것',
+    w: ['축구', '야구', '농구', '배구', '탁구', '테니스', '배드민턴', '수영', '스키', '스케이트', '볼링', '골프', '권투', '태권도', '씨름', '줄넘기', '훌라후프', '자전거', '그네', '미끄럼틀', '시소', '연날리기', '팽이', '구슬치기'],
+    h: ['번지점프', '스카이다이빙', '서핑', '스노보드', '컬링', '양궁', '펜싱', '역도', '피겨스케이팅', '줄다리기', '숨바꼭질', '얼음땡', '무궁화 꽃이 피었습니다', '닭싸움', '이어달리기'] },
+  thing: { n: '📱 물건', d: '집과 주머니 속',
+    w: ['시계', '안경', '우산', '모자', '신발', '양말', '휴대폰', '컴퓨터', '텔레비전', '의자', '침대', '냉장고', '선풍기', '전구', '칫솔', '치약', '거울', '빗', '수건', '열쇠', '지갑', '카메라', '헤드폰', '리모컨', '베개', '이불', '세탁기', '전자레인지', '다리미', '청소기'],
+    h: ['보조배터리', '에어팟', '키보드', '드라이기', '고데기', '로봇청소기', '전기장판', '가습기', '안마의자', '자물쇠', '돋보기', '나침반', '망원경', '모래시계', '멀티탭'] },
+  funny: { n: '🤪 엽기·웃긴 것', d: '그리다가 웃음 터지는 것',
+    w: ['방귀', '코딱지', '똥', '변기', '휴지', '뚫어뻥', '틀니', '가발', '대머리', '수갑', '개사료', '관장약', '요강', '방귀쿠션', '똥침', '콧물', '트림', '침', '발냄새', '빤스', '기저귀', '모기', '바퀴벌레', '쥐', '좀비'],
+    h: ['급똥', '엉덩이 주사', '변비', '이불에 지도', '바지 지퍼 열림', '엘리베이터 방귀', '코털 삐져나옴', '가발 벗겨짐', '똥 밟음', '전자발찌', '대장 내시경', '치질', '노상방뇨', '흑역사', '중2병'] },
+  idiom: { n: '🧠 속담·관용구', d: '머리 쓰는 어려운 주제',
+    w: ['식은 죽 먹기', '그림의 떡', '누워서 떡 먹기', '발 없는 말', '꿩 먹고 알 먹고', '하늘의 별 따기', '우물 안 개구리', '눈 감고 아웅', '도토리 키 재기', '빛 좋은 개살구', '돌다리도 두들겨 보고 건너라', '원숭이도 나무에서 떨어진다'],
+    h: ['소 잃고 외양간 고친다', '고래 싸움에 새우 등 터진다', '등잔 밑이 어둡다', '가는 말이 고와야 오는 말이 곱다', '세 살 버릇 여든까지 간다', '낮말은 새가 듣고 밤말은 쥐가 듣는다', '바늘 도둑이 소도둑 된다', '티끌 모아 태산', '호랑이도 제 말 하면 온다', '개구리 올챙이 적 생각 못 한다'] }
+};
+function cmThemePool(theme, hard) {
+  if (!theme || theme === 'mix' || !CM_THEMES[theme]) {
+    var all = hard ? CM_HARD.slice() : CM_WORDS.slice();
+    Object.keys(CM_THEMES).forEach(function (k) { var t = CM_THEMES[k]; if (t.w && k !== 'idiom') all = all.concat(hard ? t.h : t.w); });
+    return all.filter(function (w, i) { return all.indexOf(w) === i; });
+  }
+  return (hard ? CM_THEMES[theme].h : CM_THEMES[theme].w).slice();
+}
+function cmPickWords(used, theme) {
+  var P = cmThemePool(theme, false), H = cmThemePool(theme, true);
+  var pool = P.filter(function (w) { return used.indexOf(w) < 0; });
+  if (pool.length < 3) pool = P.slice();
+  var hard = H.filter(function (w) { return used.indexOf(w) < 0; });
+  if (!hard.length) hard = H.slice();
   return shuffleArray(shuffleArray(pool).slice(0, 2).concat([shuffleArray(hard)[0]]));
 }
-function cmIsHard(w) { return CM_HARD.indexOf(w) >= 0; }
-function cmHostInit() {
+function cmIsHard(w) { if (CM_HARD.indexOf(w) >= 0) return true; for (var k in CM_THEMES) if (CM_THEMES[k].h && CM_THEMES[k].h.indexOf(w) >= 0) return true; return false; }
+/* 판 시작: 먼저 방장이 주제를 골라요 */
+function cmHostInit() { return cmHostBegin('mix'); }
+function cmHostBegin(theme) {
+  if (myPlayerId !== roomHostId) return;
   var order = shuffleArray((roomPlayersList || []).map(function (p) { return p.id; }));
   var names = {}, scores = {};
   (roomPlayersList || []).forEach(function (p) { names[p.id] = p.name; scores[p.id] = 0; });
   var per = order.length <= 3 ? 3 : (order.length <= 5 ? 2 : 1);   /* 한 사람당 그리는 횟수 */
-  var st = { gameId: Date.now(), order: order, names: names, scores: scores, turns: Math.min(20, order.length * per), turn: 0, used: [], phase: 'choose' };
+  var st = { gameId: Date.now(), order: order, names: names, scores: scores, turns: Math.min(20, order.length * per), turn: 0, used: [], phase: 'choose', theme: theme || 'mix' };
   cmSetupTurn(st);
-  return Promise.all([DBset(cmKey(), st), DBset(cmDrawKey(), { turnId: st.turnId, rev: 0, ops: [] })]);
+  return Promise.all([DBset(cmKey(), st), DBset(cmDrawKey(), { turnId: st.turnId, rev: 0, ops: [] })]).then(function () { CM_STATE = st; cmRender(); });
 }
 function cmHostRestart() { if (myPlayerId === roomHostId) cmHostInit().then(cmPoll); }
 
@@ -97,7 +141,7 @@ function cmSetupTurn(st) {
   while (!here[drawer] && tries < st.order.length) { st.turn++; tries++; drawer = st.order[st.turn % st.order.length]; }
   st.drawer = drawer;
   st.turnId = st.gameId + '-' + st.turn;
-  st.choices = cmPickWords(st.used);
+  st.choices = cmPickWords(st.used, st.theme);
   st.word = null; st.hint = null;
   st.phase = 'choose';
   st.deadline = Date.now() + CM_CHOOSE_S * 1000;
@@ -114,7 +158,7 @@ function cmHostTick() {
   Promise.all([DBget(cmKey()), DBgetPrefix('cm_g_', (CM_STATE && CM_STATE.order) || [])]).then(function (r) {
     var st = r[0], all = r[1] || {};
     CM_HOST_BUSY = false;
-    if (!st || !st.order || st.phase === 'end') return;
+    if (!st || !st.order || st.phase === 'end' || st.phase === 'setup') return;
     var now = Date.now(), changed = false;
     var hereList = (roomPlayersList || []).map(function (p) { return p.id; });
     if (st.phase === 'choose') {
@@ -263,6 +307,17 @@ function cmRender() {
   var st = CM_STATE;
   if (!st || !document.getElementById('catch').classList.contains('active')) return;
   var isDrawer = st.drawer === myPlayerId, isHost = myPlayerId === roomHostId;
+  /* 🎨 주제 고르기 화면 */
+  var tp = document.getElementById('cm-themes');
+  document.getElementById('cm-main').classList.toggle('cm-setup', st.phase === 'setup');
+  if (st.phase === 'setup') {
+    var th = isHost ? '<div class="cm-th-title">🎨 이번 판 주제를 골라요!</div><div class="cm-th-grid">' + Object.keys(CM_THEMES).map(function (k) { var t = CM_THEMES[k]; return '<button class="cm-th" onclick="cmHostBegin(\'' + k + '\')"><b>' + t.n + '</b><small>' + t.d + '</small></button>'; }).join('') + '</div>'
+      : '<div class="cm-th-title">🎨 방장이 주제를 고르는 중…</div>';
+    if (tp.getAttribute('data-h') !== th) { tp.innerHTML = th; tp.setAttribute('data-h', th); }
+    tp.style.display = ''; document.getElementById('cm-result').style.display = 'none';
+    return;
+  }
+  tp.style.display = 'none';
   document.getElementById('cm-round').textContent = st.phase === 'end' ? '게임 끝!' : ('라운드 ' + Math.min(st.turn + 1, st.turns) + ' / ' + st.turns);
   var wl = cmWordLabel(st), we = document.getElementById('cm-wordbox');
   if (we.getAttribute('data-h') !== wl) { we.innerHTML = wl; we.setAttribute('data-h', wl); }
@@ -504,3 +559,26 @@ function cmSound(kind) {
   else if (kind === 'reveal') mmSound('bubble');
   else if (kind === 'end') mmSound('catch');
 }
+
+/* ---- 🎨 배경 테마: 그림 그리는 방을 꾸며요 (각자 고르고 기억해요) ---- */
+var CM_BG = {
+  art: { n: '🎨 미술실', d: ['🎨', '🖌️', '🖍️', '✏️', '🖼️', '🧽', '📐', '🖍️'] },
+  class: { n: '🏫 교실', d: ['📚', '🍎', '🕰️', '✏️', '📏', '🎒', '🧃', '📝'] },
+  night: { n: '🌙 밤하늘', d: ['🌙', '⭐', '🪐', '🚀', '✨', '🌟', '☄️', '🛸'] },
+  sea: { n: '🌊 바닷속', d: ['🐠', '🐙', '🫧', '🐚', '🦀', '🐡', '🪸', '🫧'] },
+  park: { n: '🌳 소풍', d: ['🌳', '🌼', '🦋', '🧺', '🌷', '☁️', '🐝', '🍃'] }
+};
+function cmBgPick(k) {
+  if (!CM_BG[k]) k = 'art';
+  try { localStorage.setItem('gamehub_cm_bg', k); } catch (e) {}
+  var v = document.getElementById('catch'); if (!v) return;
+  Object.keys(CM_BG).forEach(function (q) { v.classList.toggle('cm-bg-' + q, q === k); });
+  var dec = document.getElementById('cm-decor');
+  if (dec) {
+    var pos = [[3, 18], [94, 14], [2, 52], [95, 46], [5, 84], [92, 80], [48, 4], [70, 92]];
+    dec.innerHTML = CM_BG[k].d.map(function (e, i) { return '<i style="left:' + pos[i][0] + '%;top:' + pos[i][1] + '%;animation-delay:' + (-i * 0.7) + 's;font-size:' + (30 + (i % 3) * 10) + 'px">' + e + '</i>'; }).join('');
+  }
+  var bar = document.getElementById('cm-bgbar');
+  if (bar) bar.innerHTML = Object.keys(CM_BG).map(function (q) { return '<button class="' + (q === k ? 'on' : '') + '" onclick="cmBgPick(\'' + q + '\')">' + CM_BG[q].n + '</button>'; }).join('');
+}
+(function () { var k = 'art'; try { k = localStorage.getItem('gamehub_cm_bg') || 'art'; } catch (e) {} if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { cmBgPick(k); }); else cmBgPick(k); })();

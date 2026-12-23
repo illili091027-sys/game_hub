@@ -76,7 +76,16 @@ var GD = null;   /* 이 화면의 모든 상태 */
 function gdKey() { return roomKey('goose'); }
 function gdMyKey() { return roomKey('gd_' + myPlayerId); }
 function gdIsHost() { return myPlayerId === roomHostId; }
-function gdInWalk(x, y, m) { m = m == null ? GD_R : m; for (var i = 0; i < GD_WALK.length; i++) { var r = GD_WALK[i]; if (x >= r[0] + m && x <= r[0] + r[2] - m && y >= r[1] + m && y <= r[1] + r[3] - m) return true; } return false; }
+/* 서 있을 수 있는 곳인지: 몸(원) 둘레 8곳이 전부 걸을 수 있는 사각형 안이면 OK.
+   (예전엔 몸 전체가 사각형 '하나' 안에 들어가야 해서, 방과 문이 겹치는 폭이 좁은 곳은 못 지나가 통로가 막혀 있었어요) */
+function gdInRect(x, y, m) { for (var i = 0; i < GD_WALK.length; i++) { var r = GD_WALK[i]; if (x >= r[0] + m && x <= r[0] + r[2] - m && y >= r[1] + m && y <= r[1] + r[3] - m) return true; } return false; }
+function gdInWalk(x, y, m) {
+  m = m == null ? GD_R : m;
+  if (m <= 0) return gdInRect(x, y, m);
+  if (!gdInRect(x, y, 0)) return false;
+  for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; if (!gdInRect(x + Math.cos(a) * m, y + Math.sin(a) * m, 0)) return false; }
+  return true;
+}
 function gdRoomAt(x, y) { for (var i = 0; i < GD_ROOMS.length; i++) { var r = GD_ROOMS[i]; if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r; } return null; }
 function gdDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
@@ -159,7 +168,7 @@ function startGooseGame() {
   gdJoystick();
   var starter = gdIsHost() ? DBget(gdKey()).then(function (st) { return gdHostLobby(st && st.order ? st : null); }) : Promise.resolve();
   starter.then(function () {
-    gdNetTick(); GD.net = setInterval(gdNetTick, 200);
+    gdNetTick(); GD.net = setInterval(gdNetTick, 150);
     if (gdIsHost()) GD.host = setInterval(gdHostTick, 200);
     var last = performance.now();
     (function loop(now) { if (!GD) return; GD.raf = requestAnimationFrame(loop); var dt = Math.min(0.05, (now - last) / 1000); last = now; gdStep(dt); gdDraw(); })(last);
@@ -366,7 +375,17 @@ function gdNetTick() {
     if (!GD || !GD.st) return;
     Object.keys(all).forEach(function (pid) {
       if (pid === myPlayerId) return; var m = all[pid]; if (!m || m.gameId !== GD.st.gameId) return;
-      var o = GD.others[pid] || (GD.others[pid] = { x: m.x, y: m.y, rx: m.x, ry: m.y });
+      var o = GD.others[pid] || (GD.others[pid] = { x: m.x, y: m.y, rx: m.x, ry: m.y, vx: 0, vy: 0, at: 0 });
+      var now = performance.now();
+      /* 움직이는 속도를 기억해 두고, 다음 소식이 올 때까지 그 방향으로 이어서 그려요 (친구가 늦게 따라오는 것처럼 안 보이게) */
+      if (m.x !== o.x || m.y !== o.y) {
+        var dtm = Math.max(60, now - (o.at || now - 200)) / 1000, vx = (m.x - o.x) / dtm, vy = (m.y - o.y) / dtm, L = Math.hypot(vx, vy);
+        if (L > GD_SPEED * 1.2) { vx *= GD_SPEED * 1.2 / L; vy *= GD_SPEED * 1.2 / L; }
+        if (Math.hypot(m.x - o.x, m.y - o.y) > 200) { vx = vy = 0; o.rx = m.x; o.ry = m.y; }   /* 순간이동(회의 뒤 등)은 바로 */
+        o.vx = vx; o.vy = vy;
+      }
+      if (!m.mv) { o.vx = 0; o.vy = 0; }
+      o.at = now;
       o.x = m.x; o.y = m.y; o.f = m.f; o.mv = m.mv; o.as = m.as; o.chat = m.chat || [];
     });
   });
@@ -404,7 +423,13 @@ function gdStep(dt) {
     if (gdInWalk(nx, me.y)) me.x = nx; if (gdInWalk(me.x, ny)) me.y = ny;
     if (Math.abs(dx) > 0.1) me.f = dx > 0 ? 1 : -1;
   }
-  Object.keys(GD.others).forEach(function (pid) { var o = GD.others[pid]; o.rx += (o.x - o.rx) * Math.min(1, dt * 10); o.ry += (o.y - o.ry) * Math.min(1, dt * 10); });
+  var nowP = performance.now();
+  Object.keys(GD.others).forEach(function (pid) {
+    var o = GD.others[pid], e = Math.min(0.35, Math.max(0, (nowP - (o.at || nowP)) / 1000 + 0.1));
+    var tx = o.x + (o.vx || 0) * e, ty = o.y + (o.vy || 0) * e;
+    if (!gdInWalk(tx, ty, 4)) { tx = o.x; ty = o.y; }   /* 벽 너머로 예측하지 않게 */
+    o.rx += (tx - o.rx) * Math.min(1, dt * 12); o.ry += (ty - o.ry) * Math.min(1, dt * 12);
+  });
   /* 꾹 누르기 (방해공작 고치기) */
   if (GD.hold) {
     var h = GD.hold, fx = GD_FIX[h.k];

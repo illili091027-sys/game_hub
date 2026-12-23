@@ -269,6 +269,11 @@ function bgRender(st) {
       html += '<button class="bg-cell' + (m ? ' marked' : '') + (isLast ? ' last' : '') + (myTurn && !m ? ' callable' : '') + '" onclick="bgCall(' + i + ')">' + esc(w) + '</button>';
     });
     document.getElementById('bg-board').innerHTML = html || '<div class="lobby-hint">빙고판을 못 채워서 구경 중이에요</div>';
+    /* 🎲 3D 판 */
+    var cells3 = BG_MY && BG_MY.cells.length ? BG_MY.cells : null, li3 = -1;
+    if (cells3 && lastCall) cells3.forEach(function (w, i) { if (bgNorm(lastCall.word) === bgNorm(w)) li3 = i; });
+    var ok3 = typeof bg3Sync === 'function' && bg3Sync(cells3, myMarks, li3, myTurn);
+    var bw = document.querySelector('#bingo .bg-board-wrap'); if (bw) bw.classList.toggle('bg3d', !!ok3);
     document.getElementById('bg-calls').innerHTML = st.calls.slice().reverse().map(function (c) { return '<span class="bg-call-chip">' + esc(c.word) + '</span>'; }).join('');
     if (st.phase === 'end') {
       document.getElementById('bg-end').style.display = '';

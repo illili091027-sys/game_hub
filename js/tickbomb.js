@@ -142,6 +142,7 @@ function tbObject() {
 }
 var TB_OBJECTED = null;
 
+var TB_COLORS = ['#ef6c57', '#4c8cf0', '#f0a04c', '#4cc38a', '#b14cf0', '#46c4d6', '#e85d9a', '#8d6e63', '#7cb342', '#5c6bc0'];
 function tbRender(st) {
   if (!document.getElementById('tickbomb').classList.contains('active')) return;
   document.querySelectorAll('#tickbomb .tb-phase').forEach(function (el) { el.style.display = 'none'; });
@@ -154,20 +155,30 @@ function tbRender(st) {
     var ang = (i / n) * Math.PI * 2 - Math.PI / 2;
     var x = 50 + 40 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
     var holding = (st.phase === 'play' && st.holder === pid) || (st.phase === 'boom' && st.loser === pid);
-    var cards = '';
-    for (var k = 0; k < (st.cards[pid] || 0); k++) cards += '🟥';
+    var nc = st.cards[pid] || 0, col = TB_COLORS[i % TB_COLORS.length], nm = st.names[pid] || '?';
     return '<div class="tb-seat' + (holding ? ' holding' : '') + (pid === myPlayerId ? ' me' : '') + '" style="left:' + x + '%;top:' + y + '%">' +
-      '<div class="tb-seat-name">' + esc(st.names[pid] || '?') + (pid === myPlayerId ? '(나)' : '') + '</div>' +
-      '<div class="tb-seat-cards">' + (cards || '&nbsp;') + '</div></div>';
+      '<div class="tb-av" style="background:' + col + '">' + esc(nm.slice(0, 1)) + (nc ? '<i class="tb-pen">' + nc + '</i>' : '') + '</div>' +
+      '<div class="tb-seat-name">' + esc(nm) + (pid === myPlayerId ? ' (나)' : '') + '</div></div>';
   }).join('');
   var holderIdx = st.order.indexOf(st.phase === 'boom' ? st.loser : st.holder);
   var bomb = document.getElementById('tb-bomb');
   if (holderIdx >= 0) {
     var a = (holderIdx / n) * Math.PI * 2 - Math.PI / 2;
-    bomb.style.left = (50 + 22 * Math.cos(a)) + '%';
-    bomb.style.top = (50 + 22 * Math.sin(a)) + '%';
+    bomb.style.left = (50 + 19 * Math.cos(a)) + '%';
+    bomb.style.top = (50 + 19 * Math.sin(a)) + '%';
   }
   bomb.className = 'tb-bomb' + (st.phase === 'boom' ? ' boom' : ' ticking');
+  /* 가운데: 방금 나온 단어를 크게 */
+  var ce = document.getElementById('tb-center');
+  if (ce) {
+    var lw0 = st.phase === 'play' ? st.lastWord : null;
+    var csig = lw0 ? lw0.id : st.phase;
+    if (ce.getAttribute('data-s') !== String(csig)) {
+      ce.setAttribute('data-s', csig);
+      ce.innerHTML = lw0 ? '<small>' + esc(st.names[lw0.by] || '') + '</small><b>' + esc(lw0.word) + '</b>' : '';
+      ce.className = 'tb-center' + (lw0 ? ' pop' : '');
+    }
+  }
   bomb.textContent = st.phase === 'boom' ? '💥' : '💣';
 
   /* 인정 못 해!로 단어가 취소되면 소리 */

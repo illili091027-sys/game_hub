@@ -189,7 +189,7 @@ function donateOpen(toPid) {
 }
 /* 후원 분필 내기: Supabase면 서버가 받는 친구 계정으로 바로 옮겨요 (수수료 10%) */
 function donatePay(to, amt, id, meta) {
-  if ((window.CLOUD && CLOUD.on && CLOUD.user)) return cloudDonate(to, amt, id, meta);
+  if ((window.CLOUD && CLOUD.on && CLOUD.user)) return cloudDonate(pidAccount(to), amt, id, meta);
   walletAdd(-amt);
   return Promise.resolve(true);
 }

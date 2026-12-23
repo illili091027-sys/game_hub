@@ -544,8 +544,10 @@ function wrNetTick() {
       var b = (WR.bots || []).filter(function (x) { return x.id === bi.id; })[0], g = WR.ghosts[bi.id];
       rows.push({ id: bi.id, name: bi.name, prog: b ? wrBotProg(b) : g ? g.prog : 0, fin: b ? b.fin : g ? g.fin : 0, c: wrTagColor(bi.id) });
     });
-    rows.sort(function (a, b) { if (a.fin && b.fin) return a.fin - b.fin; if (a.fin) return -1; if (b.fin) return 1; return b.prog - a.prog; });
+    rows.sort(function (a, b) { if (a.fin && b.fin) return (a.fin - b.fin) || (a.id < b.id ? -1 : 1); if (a.fin) return -1; if (b.fin) return 1; return b.prog - a.prog; });
     WR.rows = rows;
+    /* 내 순위는 도착한 순간에 한 번만 정하면, 친구 기록이 늦게 들어왔을 때 서로 1등으로 보였어요 → 모두의 기록으로 계속 다시 맞춰요 */
+    if (WR.state === 'done') { var myIx = rows.findIndex(function (r) { return r.id === myPlayerId; }); if (myIx >= 0) WR.finRank = myIx + 1; }
     renderRankBoard('wr-rank', rows.map(function (r) { return { name: r.name, isMe: r.id === myPlayerId, label: r.fin ? '🏁 ' + (r.fin / 1000).toFixed(2) + '초' : '🛞 ' + Math.round(r.prog * 100) + '%' }; }));
     /* 모두 도착하면(또는 첫 도착 12초 뒤) 3·2·1 하고 다음 라운드 */
     var anyFin = rows.some(function (r) { return r.fin; }), allFin = rows.length && rows.every(function (r) { return r.fin; });

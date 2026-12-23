@@ -1,0 +1,11 @@
+할매 스텝 — 사용한 자료 출처
+
+글꼴: KCC김훈체 (한국저작권위원회, 공유마당)
+  https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13072021&menuNo=200026
+  라이선스: OFL (SIL Open Font License)
+
+가사: 김소월 「진달래꽃」 (1925)
+
+3D: three.js r128 (MIT 라이선스) https://threejs.org
+
+노래: 마야 「진달래꽃」 원곡 음원 (저작권자 허락 없이 공개 배포하면 안 됩니다)

@@ -149,8 +149,34 @@ function getPlayerId() {
     id = 'p' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
     try { localStorage.setItem('gamehub_player_id', id); } catch (e) {}
   }
-  return id;
+  /* 같은 컴퓨터에서 창(탭)을 두 개 띄우면 localStorage가 같아서 두 창이 같은 사람으로 취급됐어요
+     (채팅이 내가 쓴 걸로 보이고, 방장이 왔다 갔다 하고, 순위가 서로 다르게 보이던 문제).
+     창마다 꼬리표를 하나 더 붙여서 서로 다른 사람이 되게 해요. 새로고침해도 같은 창이면 그대로예요. */
+  var tab = null;
+  try { tab = sessionStorage.getItem('gamehub_tab_id'); } catch (e) {}
+  if (!tab) {
+    tab = Math.random().toString(36).slice(2, 7);
+    try { sessionStorage.setItem('gamehub_tab_id', tab); } catch (e) {}
+  }
+  return id + '_' + tab;
 }
+/* '탭 복제'로 열면 꼬리표까지 복사돼요 → 같은 꼬리표를 쓰는 다른 창이 있으면 새로 연 쪽이 새 꼬리표를 받아요 */
+(function () {
+  try {
+    if (!window.BroadcastChannel) return;
+    var born = Date.now(), bc = new BroadcastChannel('gamehub_tabs');
+    bc.onmessage = function (e) {
+      var d = e.data || {}, mine = sessionStorage.getItem('gamehub_tab_id');
+      if (d.t !== mine) return;
+      if (d.k === 'hello') bc.postMessage({ k: 'taken', t: mine, born: born });
+      else if (d.k === 'taken' && d.born < born && !roomJoined) sessionStorage.removeItem('gamehub_tab_id');
+    };
+    var t = sessionStorage.getItem('gamehub_tab_id');
+    if (t) bc.postMessage({ k: 'hello', t: t });
+  } catch (e) {}
+})();
+/* 방에서 쓰는 아이디에서 창 꼬리표를 뗀 '계정 아이디' (후원할 때 서버에 보내는 값) */
+function pidAccount(pid) { return String(pid || '').split('_')[0]; }
 
 function joinRoom() {
   if (!cloudServerUrl) { flashField('in-server'); return; }
@@ -198,7 +224,7 @@ function roomHeartbeat() {
   fetch(cloudServerUrl + '/api/room/heartbeat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: me.room, playerId: myPlayerId, name: me.name })
+    body: JSON.stringify({ room: me.room, playerId: myPlayerId, name: me.name, wasHost: !!myPlayerId && myPlayerId === ROOM_SERVER_HOST })
   }).then(function (r) { return r.json(); }).then(function (s) {
     ROOM_NET_FAILS = 0;
     roomNetBadge(false);
@@ -291,11 +317,12 @@ function applyRoomState(state) {
   document.getElementById('card-grid').style.display = '';
   /* 혼자 하기 전용 게임(블록·피자·도시락 등)은 온라인에서 절대 안 보이게 한 번 더 */
   SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  renumberGameCards();   /* 보이는 카드만 1번부터 차례로 번호 */
   document.querySelectorAll('#card-grid .game-card').forEach(function (card) {
     if (card.id === 'card-channels' || card.id === 'card-homework') { card.classList.remove('disabled'); return; }
     card.classList.toggle('disabled', !amHost);
   });
-  var aloneBotHint = (amHost && typeof botLobbyHint === 'function' && (roomPlayersList || []).length === 1) ? ' (' + botLobbyHint() + ')' : '';
+  var aloneBotHint = '';   /* 봇은 없어요 */
   document.getElementById('lobby-hint').textContent = amHost
     ? '같이 할 게임을 골라주세요!' + aloneBotHint
     : '방장이 게임을 고르면 같이 시작해요.';
@@ -465,7 +492,7 @@ if (document.getElementById('in-server').value) {
    예전엔 카드마다 따로 style.display를 껐다 켰다 해서, 새 온라인 전용 게임을 추가할 때마다
    "온라인 모드로 다시 보이게 하는 줄"을 깜빡하기 쉬웠습니다(실제로 findx가 이 버그를 겪었음).
    지금은 배열 하나로 관리해서 새 온라인 전용 게임은 이 배열에만 추가하면 됩니다. */
-var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-bomb', 'card-quiz', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-dobble', 'card-catch', 'card-wasd', 'card-yang', 'card-blind', 'card-five', 'card-bell', 'card-rummi', 'card-goose', 'card-land', 'card-wheelrace'];
+var ONLINE_ONLY_CARD_IDS = ['card-channels', 'card-blind', 'card-quiz', 'card-hues', 'card-tapple', 'card-relay', 'card-bingo', 'card-tickbomb', 'card-dobble', 'card-catch', 'card-wasd', 'card-bell', 'card-rummi', 'card-goose', 'card-land', 'card-wheelrace'];
 /* 반대로 혼자하기에서만 할 수 있는 게임 카드들 - 온라인에서는 숨깁니다.
    (2026-10-24: 혼자하기 모드는 영어 낱말 찾기 전용으로 정리 - 나머지 게임은 온라인에서만) */
 var SOLO_ONLY_CARD_IDS = ['card-ballz', 'card-codetype', 'card-blockpop', 'card-pzshop', 'card-bento', 'card-sudoku', 'card-wordsearch', 'card-stork', 'card-arrows', 'card-mermaid', 'card-pharm', 'card-mochi', 'card-halme'];
@@ -543,8 +570,8 @@ function chooseMode(mode) {
     document.getElementById('online-id-box').style.display = 'none';
     document.getElementById('id-status').style.display = 'none';
     document.getElementById('home-footer').textContent = '혼자 하기 모드예요.';
-    ONLINE_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = 'none'; });
-    SOLO_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = ''; });
+    ONLINE_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = ''; });
     renumberGameCards();
   } else {
     document.getElementById('card-grid').style.display = 'none';
@@ -553,8 +580,8 @@ function chooseMode(mode) {
     document.getElementById('online-id-box').style.display = '';
     document.getElementById('id-status').style.display = '';
     document.getElementById('home-footer').textContent = '닉네임과 방 코드를 쓰고 입장하면, 같은 방 친구들과 같이 놀 수 있어요.';
-    ONLINE_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = ''; });
-    SOLO_ONLY_CARD_IDS.forEach(function (id) { document.getElementById(id).style.display = 'none'; });
+    ONLINE_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = ''; });
+    SOLO_ONLY_CARD_IDS.forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
     renumberGameCards();
     me.room = document.getElementById('in-room').value;
     me.name = document.getElementById('in-name').value.trim();
@@ -637,7 +664,7 @@ function backToModeSelect() {
   playMode = null;
 }
 
-var ONLINE_ONLY_GAME_IDS = ['bomb', 'quiz', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'dobble', 'catch', 'wasd', 'yang', 'blind', 'five', 'bell', 'rummi', 'goose', 'land', 'wheelrace'];
+var ONLINE_ONLY_GAME_IDS = ['quiz', 'hues', 'tapple', 'relay', 'bingo', 'tickbomb', 'dobble', 'catch', 'wasd', 'bell', 'blind', 'rummi', 'goose', 'land', 'wheelrace'];
 var SOLO_ONLY_GAME_IDS = ['ballz', 'casino', 'codetype', 'blockpop', 'pzshop', 'bento', 'sudoku', 'wordsearch', 'stork', 'arrows', 'mermaid', 'pharm', 'mochi', 'halme'];
 
 /* 온라인에서 방장이 게임을 골라 들어가면 멤버들은 카드에 있던 설명(게임 방법)을 볼 기회 없이
@@ -885,6 +912,7 @@ function rulesExit() {
 }
 
 function enterGame(gameId) {
+  if (!document.getElementById(gameId)) return;   /* 지운 게임(예전 버전 방장이 고른 것 등)은 조용히 무시 */
   if (ONLINE_ONLY_GAME_IDS.indexOf(gameId) !== -1 && playMode === 'solo') return;
   if (SOLO_ONLY_GAME_IDS.indexOf(gameId) !== -1 && playMode === 'online') return;
   if (playMode === 'online') {
@@ -893,7 +921,7 @@ function enterGame(gameId) {
   }
   document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('active'); });
   document.getElementById(gameId).classList.add('active');
-  var PILL_IDS = { sudoku: 'sd-room-pill', bomb: 'bm-room-pill', quiz: 'qz-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', pharm: 'ph-room-pill', mochi: 'mc-room-pill', halme: 'hm-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', dobble: 'db-room-pill', catch: 'cm-room-pill', wasd: 'wd-room-pill', yang: 'yg-room-pill', blind: 'bl-room-pill', five: 'fv-room-pill', omok: 'om-room-pill', bell: 'hb-room-pill', rummi: 'rm-room-pill', goose: 'gd-room-pill', land: 'ld-room-pill', bento: 'bt-room-pill', pzshop: 'ps-room-pill', blockpop: 'bp-room-pill', codetype: 'ct-room-pill', casino: 'cs-room-pill', ballz: 'bz-room-pill', wheelrace: 'wr-room-pill', aquarium: 'aq-room-pill', stars: 'st-room-pill', catnap: 'cn-room-pill', hamster: 'hm-room-pill', duckwalk: 'dw-room-pill' };
+  var PILL_IDS = { blind: 'bl-room-pill', sudoku: 'sd-room-pill', quiz: 'qz-room-pill', hues: 'hu-room-pill', wordsearch: 'ws-room-pill', tapple: 'tp-room-pill', baby: 'bb-room-pill', stork: 'sk-room-pill', arrows: 'ar-room-pill', pharm: 'ph-room-pill', mochi: 'mc-room-pill', halme: 'hm-room-pill', mermaid: 'mm-room-pill', relay: 'rl-room-pill', bingo: 'bg-room-pill', tickbomb: 'tb-room-pill', dobble: 'db-room-pill', catch: 'cm-room-pill', wasd: 'wd-room-pill', yang: 'yg-room-pill', five: 'fv-room-pill', omok: 'om-room-pill', bell: 'hb-room-pill', rummi: 'rm-room-pill', goose: 'gd-room-pill', land: 'ld-room-pill', bento: 'bt-room-pill', pzshop: 'ps-room-pill', blockpop: 'bp-room-pill', codetype: 'ct-room-pill', casino: 'cs-room-pill', ballz: 'bz-room-pill', wheelrace: 'wr-room-pill', aquarium: 'aq-room-pill', stars: 'st-room-pill', catnap: 'cn-room-pill', hamster: 'hm-room-pill', duckwalk: 'dw-room-pill' };
   var pillId = PILL_IDS[gameId];
   if (pillId && document.getElementById(pillId)) {
     document.getElementById(pillId).textContent = gameId === 'casino' ? '도박방' : (playMode === 'solo' ? '혼자 하기' : (me.room + ' 방'));
@@ -902,7 +930,6 @@ function enterGame(gameId) {
   clearInterval(pixelTickTimer);
   var startFn = function () {
     if (gameId === 'sudoku') startSudokuGame();
-    else if (gameId === 'bomb') startBombGame();
     else if (gameId === 'quiz') startQuiz();
     else if (gameId === 'hues') startHuesGame();
     else if (gameId === 'tapple') startTappleGame();
@@ -919,11 +946,9 @@ function enterGame(gameId) {
     else if (gameId === 'dobble') startDobbleGame();
     else if (gameId === 'catch') startCatchGame();
     else if (gameId === 'wasd') startWasdGame();
-    else if (gameId === 'yang') startYangGame();
-    else if (gameId === 'blind') startBlindGame();
-    else if (gameId === 'five') startFiveGame();
     else if (gameId === 'omok') startOmokGame();
     else if (gameId === 'bell') startBellGame();
+    else if (gameId === 'blind') startBlindGame();
     else if (gameId === 'rummi') startRummiGame();
     else if (gameId === 'goose') startGooseGame();
     else if (gameId === 'land') startLandGame();
@@ -973,11 +998,9 @@ var GAME_ROOM_STATE_KEYS = {
   dobble: ['dobble'],
   catch: ['catch', 'cm_draw'],
   wasd: ['wasd'],
-  yang: ['yang'],
-  blind: ['blind'],
-  five: ['five'],
   omok: ['omok'],
   bell: ['bell'],
+  blind: ['blind'],
   rummi: ['rummi'],
   goose: ['goose'],
   land: ['land'],
@@ -985,7 +1008,6 @@ var GAME_ROOM_STATE_KEYS = {
   baby: ['baby_round']
 };
 var GAME_PER_PLAYER_STATE_KEYS = {
-  bomb: 'bomb_p_',
   baby: 'baby_p_',
   quiz: 'quiz_w_',
   relay: 'rl_',
@@ -994,10 +1016,8 @@ var GAME_PER_PLAYER_STATE_KEYS = {
   dobble: 'db_',
   catch: 'cm_g_',
   wasd: 'wd_k_',
-  yang: 'yg_',
-  blind: 'bl_',
-  five: 'fv_',
   bell: 'hb_',
+  blind: 'bl_',
   rummi: 'rm_',
   goose: 'gd_',
   land: 'ld_',
@@ -1027,7 +1047,6 @@ function goHome() {
   clearInterval(pollTimer);
   clearInterval(pixelTickTimer);
   stopSudokuTimer();
-  stopBombGame();
   clearInterval(QZ_TIMER_INTERVAL);
   clearTimeout(QZ_ADVANCE_TIMER);
   if (typeof botQuizStop === 'function') botQuizStop();   /* 🤖 */
@@ -1046,11 +1065,9 @@ function goHome() {
   stopDobbleGame();
   stopCatchGame();
   stopWasdGame();
-  stopYangGame();
-  stopBlindGame();
-  stopFiveGame();
   stopOmokGame();
   stopBellGame();
+  stopBlindGame();
   stopRummiGame();
   stopGooseGame();
   stopLandGame();
@@ -1451,5 +1468,6 @@ function gmbRender(typing) {
   if (!input) return;
   input.addEventListener('input', groupHandleTyping);
 })();
+
 
 

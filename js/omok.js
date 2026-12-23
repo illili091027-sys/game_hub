@@ -253,7 +253,7 @@ function omSetupCanvas() {
   if (!cv.dataset.wired) {
     cv.dataset.wired = 1;
     var pos = function (e) {
-      var r = cv.getBoundingClientRect(), k = OM_PX / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k, s = omCell();
+      var r = cv.getBoundingClientRect(); if (!r.width) return -1; var k = OM_PX / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k, s = omCell();
       var gx = Math.round((x - OM_PAD) / s), gy = Math.round((y - OM_PAD) / s);
       if (gx < 0 || gy < 0 || gx >= OM_N || gy >= OM_N) return -1;
       if (Math.hypot(x - (OM_PAD + gx * s), y - (OM_PAD + gy * s)) > s * 0.48) return -1;
@@ -270,7 +270,7 @@ function omCanMove() {
   return omMyColor(st) === st.turn && !OM.busy;
 }
 function omClick(i) {
-  if (i < 0 || !omCanMove() || OM.st.board.charAt(i) !== '.') return;
+  if (!(i >= 0 && i < OM_N * OM_N) || !omCanMove() || OM.st.board.charAt(i) !== '.') return;
   if (OM.st.solo) omPlace(OM.st, i); else omOnlineMove(i, false);
 }
 function omStone(ctx, x, y, r, c, alpha) {
@@ -285,6 +285,7 @@ function omStone(ctx, x, y, r, c, alpha) {
   ctx.restore();
 }
 function omDraw() {
+  if (typeof om3Sync === 'function' && om3Sync()) return;   /* 🎲 3D 바둑판 */
   if (!OM || !OM.ctx || !OM.st) return;
   var ctx = OM.ctx, st = OM.st, s = omCell(), P = OM_PAD, i;
   ctx.setTransform(OM.dpr, 0, 0, OM.dpr, 0, 0);

@@ -795,7 +795,8 @@
   .rl-step { background: rgba(0,0,0,0.05); padding: 5px 14px; border-radius: 99px; font-weight: 700; }
   .rl-timer { font-family: var(--font-hand); font-size: 24px; font-weight: 700; color: var(--yellow); }
   .rl-timer.hurry { color: var(--coral); animation: arHint 0.5s infinite; }
-  .rl-progress { font-size: 13px; color: var(--chalkDim); }
+  .rl-progress { font-size: 14px; font-weight: 700; color: var(--chalk); background: var(--soft, #ECEAE6); padding: 3px 10px; border-radius: 99px; }
+  .rl-progress:empty { display: none; }
   .rl-title { font-family: var(--font-hand); font-size: 26px; font-weight: 700; margin-bottom: 10px; }
   .rl-input-row { display: flex; gap: 8px; max-width: 600px; margin: 10px auto 4px; }
   .rl-input-row input { flex: 1; min-width: 0; background: rgba(30,30,30,0.08); border: 2px solid var(--yellow); border-radius: 12px; color: var(--chalk); font-size: 18px; padding: 11px 14px; outline: none; font-family: inherit; }

@@ -67,6 +67,15 @@ function rlPoll() {
     RL_STATE = st;
     rlRender(st);
     if (myPlayerId === roomHostId) rlHostCheck(st);
+    else if (st.phase === 'play') rlShowCount(st);   /* 방장이 아니어도 몇 명이 냈는지 보여요 */
+  });
+}
+function rlShowCount(st) {
+  DBgetPrefix('rl_', st.order).then(function (all) {
+    if (!RL_STATE || RL_STATE.gameId !== st.gameId || RL_STATE.step !== st.step) return;
+    var done = st.order.filter(function (pid) { var d = all[pid]; return d && d.gameId === st.gameId && d.entries && d.entries[st.step]; }).length;
+    var el = document.getElementById('rl-progress');
+    if (el) el.textContent = '✅ 제출 ' + done + '/' + st.order.length + '명';
   });
 }
 
@@ -87,7 +96,7 @@ function rlHostCheck(st) {
       var d = all[pid]; return d && d.gameId === st.gameId && d.entries && d.entries[st.step];
     }).length;
     var el = document.getElementById('rl-progress');
-    if (el) el.textContent = '제출 ' + done + '/' + st.order.length;
+    if (el) el.textContent = '✅ 제출 ' + done + '/' + st.order.length + '명';
     var late = Date.now() > st.deadline + 3000;
     if (done < st.order.length && !late) return;
     DBget(rlKey()).then(function (cur) {
@@ -148,7 +157,6 @@ function rlRender(st) {
     }
     if (RL_SUBMITTED[st.step]) {
       show(['rl-head', 'rl-wait']);
-      if (!isHost) document.getElementById('rl-progress').textContent = '';
       return;
     }
     if (RL_EDIT_STEP !== st.step) {

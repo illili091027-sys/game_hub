@@ -151,6 +151,7 @@ function hbRing() {
   var st = HB_STATE; if (!st || st.phase !== 'play' || st.out[myPlayerId]) return;
   if (hbRing.lock === st.seq) return; hbRing.lock = st.seq;
   hbSend('bell', { seq: st.seq, t: Date.now() }); hbSound('bell');
+  if (typeof hb3Bell === 'function') hb3Bell();
   var b = document.getElementById('hb-bell'); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring');
 }
 var HB_AC = null;
@@ -201,6 +202,7 @@ function hbRender() {
   else if (st.out[me_]) tip = '탈락했어요… 구경하면서 응원해요 👀';
   else tip = myTurn ? '<b>내 차례!</b> 카드를 뒤집어요 (Enter)' : '<b>' + esc(st.names[cur] || '?') + '</b>님 차례 · 같은 과일 <b>5개</b>면 🔔 (스페이스바)';
   document.getElementById('hb-tip').innerHTML = tip;
+  if (typeof hb3Sync === 'function') hb3Sync(st);   /* 🎲 3D 테이블 */
   var fb = document.getElementById('hb-flip'); fb.disabled = !myTurn || !(st.deck[me_] || []).length; fb.classList.toggle('go', myTurn);
   document.getElementById('hb-bell').disabled = st.phase !== 'play' || !!st.out[me_];
   /* 사건 알림 */

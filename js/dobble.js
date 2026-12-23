@@ -120,11 +120,11 @@ function dbPoll() {
 }
 
 /* ---- 카드 그리기 ---- */
-function dbCardHtml(cardId, who) {
+/* 카드 한 장의 그림 배치 (2D 화면과 3D 화면이 똑같이 써요) */
+function dbCardLayout(cardId) {
   var r = dbRand((DB_SEED + cardId * 7919) | 0);
-  var syms = shuffleArray(DB_CARDS[cardId].slice());
+  var syms = shuffleArray(DB_CARDS[cardId].slice()), out = [];
   /* 가운데 1개 + 둘레 7개, 크기·각도는 카드마다 다르게 */
-  var html = '';
   syms.forEach(function (s, i) {
     var x, y, size;
     if (i === 0) { x = 50 + (r() - 0.5) * 6; y = 50 + (r() - 0.5) * 6; size = 15 + r() * 6; }
@@ -133,7 +133,14 @@ function dbCardHtml(cardId, who) {
       var rad = 30 + r() * 4;
       x = 50 + Math.cos(ang) * rad; y = 50 + Math.sin(ang) * rad; size = 11 + r() * 8;
     }
-    var rot = Math.round(r() * 360);
+    out.push({ s: s, x: x, y: y, size: size, rot: Math.round(r() * 360) });
+  });
+  return out;
+}
+function dbCardHtml(cardId, who) {
+  var html = '';
+  dbCardLayout(cardId).forEach(function (q) {
+    var s = q.s, x = q.x, y = q.y, size = q.size, rot = q.rot;
     html += '<button type="button" class="db-sym" data-sym="' + s + '" data-who="' + who + '" title="' + DB_SYMBOLS[s][1] + '" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;font-size:' + size.toFixed(1) + 'cqw;transform:translate(-50%,-50%) rotate(' + rot + 'deg)">' + DB_SYMBOLS[s][0] + '</button>';
   });
   return '<div class="db-card-face">' + html + '</div>';
@@ -168,6 +175,7 @@ function dbRender(st) {
     mEl.classList.remove('flip'); void mEl.offsetWidth; mEl.classList.add('flip');
   }
   document.getElementById('db-my-left').textContent = mine.length;
+  if (typeof db3Sync === 'function') db3Sync(st);   /* 🎲 3D 테이블 */
   /* 다른 사람들 */
   document.getElementById('db-players').innerHTML = st.order.map(function (pid) {
     var n = (st.hands[pid] || []).length;
@@ -207,6 +215,7 @@ function dbShowResult(st) {
 
 /* ---- 누르기 ---- */
 function dbTap(sym, el) {
+  if (typeof sym !== 'number' || isNaN(sym)) return;   /* 그림이 아닌 곳을 누른 건 무시 (예전엔 '틀림'으로 쳐서 1.5초 쉬게 됐어요) */
   var st = DB_STATE;
   if (!st || st.phase !== 'play' || Date.now() < st.startAt) return;
   var mine = st.hands[myPlayerId] || [];
@@ -247,7 +256,7 @@ function dbSound(kind) {
   if (!t) return;
   t.addEventListener('pointerdown', function (e) {
     var b = e.target.closest && e.target.closest('.db-sym');
-    if (!b) return;
+    if (!b || t.classList.contains('db3d')) return;
     e.preventDefault();
     dbTap(+b.getAttribute('data-sym'), b);
   });
